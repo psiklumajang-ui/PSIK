@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "macros.html" import errors as errs, csrf_input %}
+{% block title %}{{ ent.judul }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/master">Master Data</a> / <a href="/master/{{ name }}">{{ ent.judul }}</a> /</div>
+<div class="page-head"><h1>{{ 'Ubah' if row and row.id else 'Tambah' }} {{ ent.judul }}</h1></div>
+<div class="card" style="max-width:900px">
+{{ errs(errors) }}
+<form method="post">{{ csrf_input(csrf) }}
+{% for fname, label, ftype, req in ent.fields %}
+  {% set val = row[fname] if row and row[fname] is not none else '' %}
+  <div class="f"><label>{{ label }}{% if req %} *{% endif %}</label>
+  {% if opts[fname] %}
+    <select name="{{ fname }}" {{ 'required' if req }}><option value="">— pilih —</option>
+    {% for v, l in opts[fname] %}<option value="{{ v }}" {{ 'selected' if val|string == v|string }}>{{ l }}</option>{% endfor %}</select>
+  {% elif ftype == 'bool' %}<label class="check"><input type="checkbox" name="{{ fname }}" value="1" {{ 'checked' if val }}> Ya</label>
+  {% elif ftype == 'json' %}<textarea class="code" name="{{ fname }}" {{ 'required' if req }}>{{ val|pretty_json }}</textarea><div class="hint">Format JSON. Perubahan berlaku tanpa mengubah kode program.</div>
+  {% elif ftype == 'textarea' %}<textarea name="{{ fname }}" {{ 'required' if req }}>{{ val }}</textarea>
+  {% elif ftype == 'int' %}<input type="number" name="{{ fname }}" value="{{ val }}" {{ 'required' if req }}>
+  {% elif ftype == 'date' %}<input type="date" name="{{ fname }}" value="{{ val }}">
+  {% else %}<input type="text" name="{{ fname }}" value="{{ val }}" {{ 'required' if req }}>{% endif %}
+  </div>
+{% endfor %}
+{% if name == 'verification_rules' %}<div class="alert info">Tipe aturan menentukan handler mesin pemeriksaan; parameter (JSON) mengatur dokumen, kolom, dokumen acuan, kunci pencocokan, dan toleransi. Contoh: <code>{"dokumen":"TC33","field":"target_2028","acuan":"RENSTRA","field_acuan":"target_2028","kunci":["kode","indikator"],"toleransi":0}</code></div>{% endif %}
+{% if name == 'jenis_dokumen' %}<div class="alert info">Profil parser memetakan header tabel ke field data menggunakan pola regex (<code>cari</code>, <code>kecuali</code>, <code>kecuali_akhir</code>). Sesuaikan dengan struktur tabel resmi bila kolom tidak dikenali.</div>{% endif %}
+<div class="btns"><button class="btn primary">Simpan</button><a class="btn" href="/master/{{ name }}">Batal</a></div>
+</form></div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "macros.html" import badge %}
+{% block title %}Preview {{ v.nama_berkas }}{% endblock %}
+{% block wide %}wide{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/verifikasi/{{ v.tahapan_kode|lower }}/{{ v.pd_id }}">{{ v.pd_nama }}</a> /</div>
+<div class="page-head"><div><h1>{{ v.jenis_nama }} — v{{ v.nomor_versi }}</h1><p>{{ v.nama_berkas }} · {{ badge(v.status_baca) }}</p></div>
+<div class="btns"><a class="btn" href="/versi/{{ v.id }}/data">Data Ekstraksi</a><a class="btn" href="/versi/{{ v.id }}/unduh">Unduh</a></div></div>
+<div class="card">{% include "_preview.html" %}</div>
+{% endblock %}

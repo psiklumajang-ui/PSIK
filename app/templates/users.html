@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% from "macros.html" import pager, badge, empty, csrf_input %}
+{% block title %}Manajemen Pengguna{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Manajemen Pengguna</h1><p>Akun internal Bapperida. Tidak ada registrasi publik maupun akun Perangkat Daerah.</p></div>
+<div class="btns"><a class="btn primary" href="/pengguna/baru">+ Tambah Pengguna</a><a class="btn" href="/master/penugasan_verifikator">Penugasan Verifikator</a></div></div>
+<div class="card tight"><div class="card-b">
+<form class="filters" method="get" style="margin-bottom:10px"><div><label>Cari</label><input type="search" name="q" value="{{ q }}"></div><button class="btn">Cari</button></form>
+{% if pg.rows %}
+<div class="tbl-wrap"><table class="t"><thead><tr><th>Nama</th><th>Nama Pengguna</th><th>NIP / Jabatan</th><th>Peran</th><th>Penugasan PD</th><th>Login Terakhir</th><th>Status</th><th>Aksi</th></tr></thead>
+<tbody>{% for u in pg.rows %}<tr>
+<td>{{ u.nama_lengkap }}</td><td class="mono">{{ u.username }}</td><td>{{ u.nip or '—' }}<br><small>{{ u.jabatan or '' }}</small></td>
+<td>{% for r in u.roles %}{{ badge('info', ROLE_LABELS[r]) }} {% endfor %}</td><td><small>{{ u.pd|join(', ') or '—' }}</small></td>
+<td>{{ u.last_login_at|dt }}</td>
+<td>{{ badge('ok' if u.is_active else 'muted', 'Aktif' if u.is_active else 'Nonaktif') }}{% if u.locked_until %} {{ badge('warn','Terkunci sementara') }}{% endif %}</td>
+<td class="btns"><a class="btn sm" href="/pengguna/{{ u.id }}">Ubah</a>
+<form method="post" action="/pengguna/{{ u.id }}/status" data-confirm="Ubah status akun {{ u.username }}?">{{ csrf_input(csrf) }}<button class="btn sm {{ 'danger' if u.is_active }}">{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}</button></form></td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}{% else %}{{ empty("Tidak ada pengguna") }}{% endif %}
+</div></div>
+{% endblock %}

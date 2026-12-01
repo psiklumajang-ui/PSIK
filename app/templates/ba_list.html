@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "macros.html" import pager, badge, empty %}
+{% block title %}Berita Acara{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Berita Acara Verifikasi</h1><p>Berita Acara dibuat dari hasil pemeriksaan yang telah divalidasi verifikator (melalui Workspace → Buat Berita Acara).</p></div>
+<form class="filters autosubmit" method="get"><select name="status"><option value="">Semua status</option>{% for k, l in [('draft','Draft'),('diajukan','Diajukan'),('disetujui','Disetujui')] %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ l }}</option>{% endfor %}</select></form></div>
+<div class="card tight"><div class="card-b">
+{% if pg.rows %}<div class="tbl-wrap"><table class="t"><thead><tr><th>Nomor</th><th>Perangkat Daerah</th><th>Tahapan</th><th>Status</th><th>Versi</th><th>Dibuat</th><th>Disetujui</th><th>Aksi</th></tr></thead>
+<tbody>{% for b in pg.rows %}<tr><td>{{ b.nomor or '(belum bernomor)' }}</td><td>{{ b.pd_nama }}</td><td>{{ b.tahapan_nama }}</td><td>{{ badge(b.status, b.status|capitalize) }}{% if b.terkunci %} {{ badge('muted','Terkunci') }}{% endif %}</td><td>v{{ b.versi_terkini }}</td>
+<td><small>{{ b.created_at|dt }}<br>{{ b.pembuat or '' }}</small></td><td><small>{{ b.disetujui_pada|dt if b.disetujui_pada else '—' }}</small></td>
+<td class="btns"><a class="btn sm" href="/ba/{{ b.id }}">Buka</a><a class="btn sm" href="/ba/{{ b.id }}/docx">Word</a><a class="btn sm" href="/ba/{{ b.id }}/pdf">PDF</a></td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}{% else %}{{ empty("Belum ada Berita Acara") }}{% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% from "macros.html" import badge, empty %}
+{% block title %}Perbandingan Versi{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/verifikasi/{{ v.tahapan_kode|lower }}/{{ v.pd_id }}">{{ v.pd_nama }}</a> /</div>
+<div class="page-head"><div><h1>Perbandingan — {{ v.jenis_nama }}</h1><p>Versi diperiksa: <b>v{{ v.nomor_versi }}</b> ({{ v.nama_berkas }}){% if other %} dibandingkan dengan <b>v{{ other.nomor_versi }}</b> ({{ other.nama_berkas }}{% if other.tahapan_kode != v.tahapan_kode %}, tahapan {{ other.tahapan_kode }}{% endif %}){% endif %}.</p></div>
+<form class="filters autosubmit" method="get"><div><label>Bandingkan dengan</label><select name="dengan">
+{% for o in others %}<option value="{{ o.id }}" {{ 'selected' if other and other.id == o.id }}>v{{ o.nomor_versi }} · {{ o.nama_berkas[:40] }}</option>{% endfor %}
+{% if prev_stage %}<option value="{{ prev_stage.id }}" {{ 'selected' if other and other.id == prev_stage.id }}>{{ prev_stage.tahapan_nama }} · v{{ prev_stage.nomor_versi }}</option>{% endif %}
+</select></div></form></div>
+{% if not res %}{{ empty("Belum ada versi pembanding", "Unggah versi revisi untuk melihat perubahan.") }}
+{% elif res.mode == 'tabel' %}
+<div class="grid g3"><div class="stat ok"><div class="v">{{ res.ditambah|length }}</div><div class="l">Baris ditambahkan</div></div>
+<div class="stat bad"><div class="v">{{ res.dihapus|length }}</div><div class="l">Baris dihapus</div></div>
+<div class="stat warn"><div class="v">{{ res.diubah|length }}</div><div class="l">Baris berubah (indikator, target, nomenklatur, pendanaan, lokus)</div></div></div>
+<div class="card tight" style="margin-top:14px"><div class="card-h"><h2>Rincian perubahan</h2></div><div class="card-b"><div class="tbl-wrap"><table class="t dt compact" data-page="50">
+<thead><tr><th>Jenis</th><th>Kode / Uraian</th><th>Elemen</th><th>Sebelum</th><th>Sesudah</th><th>Lokasi baru</th></tr></thead><tbody>
+{% for r in res.ditambah %}<tr><td>{{ badge('ok','Ditambah') }}</td><td><span class="mono">{{ r.kode or '' }}</span> {{ r.uraian or '' }}<br><small>{{ r.indikator or '' }}</small></td><td>—</td><td>—</td><td>baru</td><td><small>{{ r.sheet }} baris {{ r.nomor_baris }}</small></td></tr>{% endfor %}
+{% for r in res.dihapus %}<tr><td>{{ badge('bad','Dihapus') }}</td><td><span class="mono">{{ r.kode or '' }}</span> {{ r.uraian or '' }}<br><small>{{ r.indikator or '' }}</small></td><td>—</td><td>ada</td><td>—</td><td>—</td></tr>{% endfor %}
+{% for c in res.diubah %}{% for f, pair in c.perubahan.items() %}<tr><td>{{ badge('warn','Diubah') }}</td><td><span class="mono">{{ c.baru.kode or '' }}</span> {{ c.baru.uraian or '' }}<br><small>{{ c.baru.indikator or '' }}</small></td><td>{{ f }}</td><td>{{ pair[0] }}</td><td><b>{{ pair[1] }}</b></td><td><small>{{ c.baru.sheet }} {{ c.baru.fields.get(f, {}).get('c', '') }}</small></td></tr>{% endfor %}{% endfor %}
+</tbody></table></div></div></div>
+{% else %}
+<div class="card"><h2>Perubahan narasi</h2><p>Kesamaan teks: <b>{{ (res.rasio_kesamaan*100)|round(1) }}%</b></p>
+{% for o in res.perubahan %}<div class="ev"><div class="src">{{ o.jenis|capitalize }}</div>{% if o.lama %}<pre style="color:var(--bad)">− {{ o.lama|join('\n− ') }}</pre>{% endif %}{% if o.baru %}<pre style="color:var(--ok)">+ {{ o.baru|join('\n+ ') }}</pre>{% endif %}</div>{% else %}{{ empty("Tidak ada perubahan narasi") }}{% endfor %}</div>
+{% endif %}
+{% endblock %}

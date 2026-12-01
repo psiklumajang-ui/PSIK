@@ -1,0 +1,69 @@
+{% extends "base.html" %}{% from "macros.html" import badge, progress, empty %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Dashboard Monitoring</h1><p>Verifikasi Renja Perangkat Daerah Tahun {{ year.tahun if year else '-' }} — data aktual dari database.</p></div>
+  {% if tahapan %}
+  <form class="filters autosubmit" method="get"><div><label>Tahapan</label>
+    <select name="tahapan">{% for t in tahapan %}<option value="{{ t.id }}" {{ 'selected' if sel and t.id == sel.id }}>{{ t.nama }}</option>{% endfor %}</select></div>
+    <noscript><button class="btn">Tampilkan</button></noscript></form>
+  {% endif %}
+</div>
+{% if not year %}{{ empty("Tahun perencanaan aktif belum diatur", "Atur di menu Pengaturan.") }}{% else %}
+{% set c = cur or {} %}
+<div class="grid g5" style="margin-bottom:14px">
+  <div class="stat"><div class="v">{{ c.total or 0 }}</div><div class="l">Perangkat Daerah{% if not has_role('admin','supervisor') %} (penugasan Anda){% endif %}</div></div>
+  <div class="stat"><div class="v">{{ c.kumpul or 0 }}</div><div class="l">Telah mengumpulkan dokumen</div></div>
+  <div class="stat ok"><div class="v">{{ c.lengkap or 0 }}</div><div class="l">Dokumen lengkap</div></div>
+  <div class="stat"><div class="v">{{ c.sedang or 0 }}</div><div class="l">Sedang diverifikasi</div></div>
+  <div class="stat warn"><div class="v">{{ c.perbaikan or 0 }}</div><div class="l">Memerlukan perbaikan</div></div>
+  <div class="stat ok"><div class="v">{{ c.selesai or 0 }}</div><div class="l">Selesai diverifikasi</div></div>
+  <div class="stat"><div class="v">{{ ba_terbit }}</div><div class="l">Berita Acara diterbitkan</div></div>
+  <div class="stat bad"><div class="v">{{ sev.kritis }}</div><div class="l">Temuan kritis (terkonfirmasi)</div></div>
+  <div class="stat warn"><div class="v">{{ sev.mayor }} / {{ sev.minor }}</div><div class="l">Temuan mayor / minor</div></div>
+  <div class="stat warn"><div class="v">{{ terbuka }}</div><div class="l">Temuan belum ditindaklanjuti</div></div>
+</div>
+<div class="grid g2">
+  <div class="card">
+    <h2>Progres verifikasi per tahapan</h2>
+    <div class="bars">
+    {% for p in per_tahapan %}{% set tot = p.total or 1 %}
+      <div class="bar-row"><span>{{ p.tahapan.nama }}</span>
+        <div class="track" title="Selesai {{ p.selesai }}, perbaikan {{ p.perbaikan }}, sedang {{ p.sedang }}">
+          <span class="c-ok" style="width:{{ 100*p.selesai/tot }}%"></span><span class="c-warn" style="width:{{ 100*p.perbaikan/tot }}%"></span>
+          <span class="c-info" style="width:{{ 100*p.sedang/tot }}%"></span></div>
+        <b title="selesai">{{ ((100*p.selesai/tot)|round|int) if p.total else 0 }}%</b></div>
+    {% endfor %}
+    </div>
+    <div class="legend"><span>Angka = persentase selesai ·</span><span><i class="c-ok"></i>Selesai</span><span><i class="c-warn"></i>Perlu perbaikan</span><span><i class="c-info"></i>Sedang diperiksa</span><span><i class="c-muted"></i>Belum</span></div>
+  </div>
+  <div class="card">
+    <h2>Jenis temuan paling sering (terkonfirmasi)</h2>
+    {% if kategori %}{% set mx = kategori[0].n %}
+    <div class="bars">{% for k in kategori %}
+      <div class="bar-row"><span>{{ k.kategori }}</span><div class="track"><span class="c-navy" style="width:{{ 100*k.n/mx }}%"></span></div><b>{{ k.n }}</b></div>
+    {% endfor %}</div>
+    {% else %}{{ empty("Belum ada temuan terkonfirmasi", "Rekap muncul setelah verifikator mengonfirmasi temuan.") }}{% endif %}
+  </div>
+</div>
+<div class="card tight">
+  <div class="card-h"><h2>Monitoring {{ sel.nama if sel }}</h2><span class="muted">{{ rows|length }} Perangkat Daerah</span></div>
+  <div class="card-b">
+  {% if rows %}
+  <div class="tbl-wrap"><table class="t dt" data-page="20">
+    <thead><tr><th>Perangkat Daerah</th><th>Verifikator</th><th>Tahapan</th><th>Kelengkapan</th><th>Progres</th><th class="num">Temuan</th><th>Tindak Lanjut</th><th>Status Verifikasi</th><th>Berita Acara</th><th data-nosort>Aksi</th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td>{{ r.pd.nama }}</td><td>{{ r.verifikator|join(', ') or '—' }}</td><td>{{ sel.nama|replace(' Renja PD','') }}</td>
+        <td>{{ r.dok }} dari {{ r.wajib }} {{ progress((100*r.dok/(r.wajib or 1))|int) }}</td>
+        <td>{{ progress(r.progres, 'navy') }} <small>{{ r.progres }}%</small></td>
+        <td class="num">{{ r.temuan }}<br><small>{{ r.sev.kritis }}K · {{ r.sev.mayor }}M · {{ r.sev.minor }}m</small></td>
+        <td>{% if r.terbuka %}{{ badge('Belum Ditindaklanjuti', r.terbuka ~ ' terbuka') }}{% elif r.temuan_valid %}{{ badge('Selesai','Tuntas/terkendali') }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{{ badge(r.status) }}</td>
+        <td>{% if r.ba %}{{ badge(r.ba.status, r.ba.status|capitalize) }}{% else %}<span class="muted">Belum ada</span>{% endif %}</td>
+        <td><a class="btn sm" href="/verifikasi/{{ sel.kode|lower }}/{{ r.pd.id }}">Berkas</a> {% if r.session %}<a class="btn sm" href="/sesi/{{ r.session.id }}">Workspace</a>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ empty("Belum ada Perangkat Daerah", "Administrator perlu menambahkan Perangkat Daerah dan penugasan verifikator di Master Data.") }}{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

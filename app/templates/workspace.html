@@ -1,0 +1,195 @@
+{% extends "base.html" %}{% from "macros.html" import badge, empty, csrf_input %}
+{% block title %}Workspace {{ s.pd_nama }}{% endblock %}
+{% block wide %}wide{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/verifikasi/{{ s.tahapan_kode|lower }}">{{ s.tahapan_nama }}</a> / <a href="/verifikasi/{{ s.tahapan_kode|lower }}/{{ s.pd_id }}">Berkas</a> /</div>
+<div class="page-head" style="margin-bottom:10px">
+  <div><h1>Workspace Pemeriksaan — {{ s.pd_nama }}</h1>
+  <p>{{ s.tahapan_nama }} {{ s.tahun }} · {{ badge(s.status) }}{% if s.terkunci %} {{ badge('muted','🔒 Terkunci') }}{% endif %}
+   · Skor kesesuaian: <b>{{ (s.skor_kesesuaian ~ '%') if s.skor_kesesuaian is not none else '—' }}</b> · Ketercakupan: <b>{{ (s.ketercakupan ~ '%') if s.ketercakupan is not none else '—' }}</b>
+   · Pemeriksaan terakhir: {{ s.terakhir_dijalankan|dt }}</p></div>
+</div>
+{% if job and job.status in ('antri','proses') %}<span data-running-job="{{ job.id }}" data-after="/sesi/{{ s.id }}"></span>{% endif %}
+{% if job_done and job_done.status == 'gagal' %}<div class="alert err">Pemeriksaan gagal: {{ job_done.pesan }}</div>{% elif job_done and job_done.status == 'selesai' %}<div class="alert ok">{{ job_done.pesan }}. Temuan sistem berstatus <b>draft</b> sampai dikonfirmasi verifikator.</div>{% endif %}
+<div class="toolbar">
+  {% if can_write %}
+  <form method="post" action="/sesi/{{ s.id }}/jalankan" data-job="/sesi/{{ s.id }}">{{ csrf_input(csrf) }}<button class="btn primary">▶ {{ 'Periksa Ulang' if s.terakhir_dijalankan else 'Jalankan Pemeriksaan Otomatis' }}</button></form>
+  {% if s.terakhir_dijalankan and q.grup %}<form method="post" action="/sesi/{{ s.id }}/jalankan" data-job="/sesi/{{ s.id }}{{ qurl() }}">{{ csrf_input(csrf) }}<input type="hidden" name="grup" value="{{ q.grup }}"><button class="btn">Periksa Ulang Kategori {{ q.grup }}</button></form>{% endif %}
+  <button class="btn" data-open="addFinding">+ Tambahkan Temuan</button>
+  <button class="btn" data-open="draftModal">Simpan Draft Pemeriksaan</button>
+  <form method="post" action="/sesi/{{ s.id }}/finalisasi" data-confirm="Finalisasi pemeriksaan? Seluruh temuan harus sudah dikonfirmasi/ditolak.">{{ csrf_input(csrf) }}<button class="btn green" {{ 'disabled' if counts.draft or not s.terakhir_dijalankan }} title="{{ ('Masih ada ' ~ counts.draft ~ ' temuan belum divalidasi') if counts.draft }}">Finalisasi Pemeriksaan</button></form>
+  {% endif %}
+  {% if ba %}<a class="btn" href="/ba/{{ ba.id }}">Berita Acara ({{ ba.status }})</a>
+  {% elif has_role('admin','verifikator') %}<form method="post" action="/sesi/{{ s.id }}/ba">{{ csrf_input(csrf) }}<button class="btn" {{ 'disabled' if counts.draft or s.status not in ('Memerlukan Perbaikan','Selesai Diverifikasi','Difinalisasi') }}>Buat Berita Acara</button></form>{% endif %}
+  <a class="btn" href="/sesi/{{ s.id }}/persandingan">Persandingan Antarberkas</a>
+  {% if has_role('supervisor') %}
+    {% if s.status == 'Selesai Diverifikasi' and not s.terkunci %}<form method="post" action="/sesi/{{ s.id }}/setujui" data-confirm="Setujui finalisasi dan kunci hasil verifikasi?">{{ csrf_input(csrf) }}<button class="btn green">Setujui Finalisasi</button></form>{% endif %}
+    <button class="btn" data-open="lockModal">{{ 'Buka Kunci' if s.terkunci else 'Kunci Hasil' }}</button>
+  {% endif %}
+  <span class="muted" style="margin-left:auto;font-size:12px">Temuan: <b>{{ counts.draft }}</b> belum divalidasi · <b>{{ counts.valid }}</b> terkonfirmasi · {{ counts.tolak }} ditolak</span>
+</div>
+
+<div class="ws">
+  <!-- PANEL KIRI -->
+  <section class="panel"><div class="ph"><b>Dokumen & Kategori</b></div><div class="pb plist">
+    <div class="sect">Berkas Perangkat Daerah</div>
+    {% for x in slots %}<a href="{{ qurl(doc=x.jenis.kode, temuan=None, view=None) }}" class="{{ 'on' if center_doc == x.jenis.kode }}"><span>{{ x.jenis.nama }}</span>
+      <span>{% if not x.v %}<span class="dot" title="Belum diunggah"></span>{% else %}{% if x.n %}<span class="badge warn">{{ x.n }}</span>{% else %}<span class="dot {{ x.v.status_baca|sc }}" title="{{ x.v.status_baca }}"></span>{% endif %}{% endif %}</span></a>{% endfor %}
+    <div class="sect">Kategori Pemeriksaan</div>
+    <a href="{{ qurl(grup=None, view=None) }}" class="{{ 'on' if not q.grup }}"><span>Semua kategori</span></a>
+    {% for g in groups %}<a href="{{ qurl(grup=g.grup, view='aturan', temuan=None) }}" class="{{ 'on' if q.grup == g.grup }}"><span>{{ g.grup }}</span><span>{% if g.bad %}<span class="badge bad">{{ g.bad }}/{{ g.n }}</span>{% else %}<span class="badge {{ 'ok' if g.status.get('Sesuai') else 'muted' }}">{{ g.n }}</span>{% endif %}</span></a>{% endfor %}
+    {% if not groups %}<p class="muted" style="font-size:12px">Jalankan pemeriksaan untuk melihat hasil per kategori.</p>{% endif %}
+    <div class="sect">Dokumen Acuan Terpakai</div>
+    {% for a in acuan_used %}<div style="font-size:12px;padding:3px 8px">• {{ a.jenis_nama }}: <span class="muted">{{ a.nama }} v{{ a.versi }}</span></div>{% else %}<p class="muted" style="font-size:12px;padding:0 8px">Belum ada (dicatat saat pemeriksaan dijalankan).</p>{% endfor %}
+    {% if can_write %}<details class="box" style="margin-top:6px"><summary>Atur dokumen acuan</summary><div>
+    <form method="post" action="/sesi/{{ s.id }}/acuan">{{ csrf_input(csrf) }}
+    {% for k, o in acuan_opts.items() %}<div class="f" style="margin-bottom:6px"><label style="font-size:11.5px">{{ o.nama }}</label><select name="acuan_{{ k }}"><option value="">Otomatis (berlaku & terbaru)</option>{% for d in o.docs %}<option value="{{ d.id }}" {{ 'selected' if pilihan.get(k) == d.id }}>{{ d.nama }} v{{ d.versi }}{{ ' (tidak berlaku)' if d.status_keberlakuan != 'berlaku' }}</option>{% endfor %}</select></div>{% endfor %}
+    <button class="btn sm primary">Simpan</button></form></div></details>{% endif %}
+  </div></section>
+
+  <!-- PANEL TENGAH -->
+  <section class="panel"><div class="ph">
+    <div class="tabs" style="border:0;margin:0">
+      <a href="{{ qurl(view=None) }}" class="{{ 'on' if q.view != 'aturan' }}">Preview / Persandingan</a>
+      <a href="{{ qurl(view='aturan') }}" class="{{ 'on' if q.view == 'aturan' }}">Hasil per Kriteria</a>
+    </div>
+    {% if center_v and q.view != 'aturan' %}<div class="btns"><a class="btn sm" href="/versi/{{ center_v.id }}/preview" target="_blank" rel="noopener">Buka penuh</a>{% if acuan_used %}<a class="btn sm" href="{{ qurl(mode=None if q.mode == 'banding' else 'banding') }}">{{ 'Tutup mode berdampingan' if q.mode == 'banding' else 'Mode berdampingan' }}</a>{% endif %}</div>{% endif %}
+  </div><div class="pb">
+  {% if q.view == 'aturan' %}
+    {% if grup_rules %}<div class="tbl-wrap"><table class="t compact"><thead><tr><th>Kode</th><th>Kriteria</th><th>Status</th><th class="num">Diperiksa</th><th class="num">Temuan</th><th>Keterangan</th></tr></thead><tbody>
+    {% for r in grup_rules %}<tr><td class="mono">{{ r.rule_kode }}</td><td>{{ r.rule_nama }}<br><small class="muted">{{ r.grup }}</small></td><td>{{ badge(r.status) }}</td><td class="num">{{ r.jumlah_diperiksa }}</td><td class="num">{{ r.jumlah_tidak_sesuai }}</td><td><small>{{ r.pesan or '' }}</small></td></tr>{% endfor %}
+    </tbody></table></div>{% else %}{{ empty("Belum ada hasil pemeriksaan", "Klik “Jalankan Pemeriksaan Otomatis”.") }}{% endif %}
+  {% else %}
+    {% if sel %}
+      <h3>Persandingan nilai — {{ sel.kode }}</h3>
+      <div class="vs" style="margin-bottom:10px">
+        <div class="box"><h4>Nilai pada berkas diperiksa</h4><div class="big">{{ sel.nilai_berkas or '—' }}</div><small class="muted">{{ sel.nama_berkas or '' }}</small></div>
+        <div class="box"><h4>Nilai pada acuan/pembanding</h4><div class="big">{{ sel.nilai_acuan or '—' }}</div><small class="muted">{{ sel.dokumen_acuan or '' }}</small></div>
+      </div>
+      {% if sel.selisih %}<p>Selisih: <b>{{ sel.selisih }}</b></p>{% endif %}
+      <h3>Bukti dan lokasi sumber</h3>
+      {% for e in sel.evidence %}<div class="ev"><div class="src">{{ {'diperiksa':'Berkas diperiksa','acuan':'Dokumen acuan','pembanding':'Berkas pembanding'}.get(e.peran, e.peran) }}: {{ e.nama_berkas or '' }}{% if e.nomor_versi %} (v{{ e.nomor_versi }}){% endif %}</div>
+        <small>{% if e.sheet %}Sheet “{{ e.sheet }}” {% endif %}{% if e.sel %}· sel {{ e.sel }} {% endif %}{% if e.nomor_baris %}· baris {{ e.nomor_baris }} {% endif %}{% if e.nomor_halaman %}· halaman {{ e.nomor_halaman }} {% endif %}{% if e.bagian %}· bagian “{{ e.bagian[:80] }}”{% endif %}</small>
+        {% if e.teks %}<pre>{{ e.teks[:800] }}</pre>{% endif %}</div>{% else %}<p class="muted">Tidak ada bukti terlampir.</p>{% endfor %}
+      {% set ev0 = sel.evidence[0] if sel.evidence else None %}
+    {% endif %}
+    {% if center_v %}
+      {% set hl = (ev0.sheet ~ '!' ~ (ev0.sel.split(':')[0] if ev0.sel else '')) if sel and ev0 and ev0.sheet and ev0.sel else '' %}
+      {% if q.mode == 'banding' and acuan_used %}
+        <div class="grid g2"><div><h3>{{ center_v.nama_berkas }}</h3><div data-lazy="/versi/{{ center_v.id }}/preview?partial=1" data-highlight="{{ hl }}"><div class="empty"><span class="spin-sm"></span> Memuat preview…</div></div></div>
+        <div><h3>Dokumen acuan</h3><form class="filters autosubmit" method="get">{% for k, v in q.items() if k != 'acuan_view' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<select name="acuan_view">{% for a in acuan_used %}<option value="{{ a.id }}" {{ 'selected' if q.acuan_view == a.id|string }}>{{ a.jenis_nama }}</option>{% endfor %}</select></form>
+        {% set av = q.acuan_view or acuan_used[0].id %}<div data-lazy="/acuan/{{ av }}/preview?partial=1"><div class="empty"><span class="spin-sm"></span> Memuat dokumen acuan…</div></div></div></div>
+      {% else %}
+        <h3 style="margin-top:10px">Preview: {{ center_v.nama_berkas }} (v{{ center_v.nomor_versi }})</h3>
+        <div data-lazy="/versi/{{ center_v.id }}/preview?partial=1" data-highlight="{{ hl }}"><div class="empty"><span class="spin-sm"></span> Memuat preview…</div></div>
+      {% endif %}
+    {% elif not sel %}
+      {{ empty("Pilih berkas atau temuan", "Pilih berkas di panel kiri untuk melihat preview, atau pilih temuan di panel kanan untuk melihat persandingan dan bukti.") }}
+    {% endif %}
+  {% endif %}
+  </div></section>
+
+  <!-- PANEL KANAN -->
+  <section class="panel"><div class="ph"><b>Hasil Pemeriksaan</b><span class="muted" style="font-size:12px">{{ fs|length }} temuan</span></div><div class="pb">
+  {% if sel %}
+  <div class="fitem on">
+    <div class="top">{{ badge(sel.status_hasil) }} {{ badge(sel.keparahan, sel.keparahan|capitalize) }} {{ badge(sel.status_validasi, VALIDASI[sel.status_validasi]) }}
+      <span class="badge info">{{ {'otomatis':'Sistem','ai':'AI','manual':'Manual','terusan':'Diteruskan'}[sel.sumber] }}</span>
+      <a href="{{ qurl(temuan=None) }}" style="margin-left:auto" title="Tutup">✕</a></div>
+    <b>{{ sel.kode }}</b> · {{ sel.jenis_pemeriksaan }}
+    <p class="txt">{{ sel.uraian }}</p>
+    <dl class="kv"><dt>Lokasi</dt><dd>{{ sel.lokasi or '—' }}</dd><dt>Dokumen acuan</dt><dd>{{ sel.dokumen_acuan or '—' }}</dd>
+    <dt>Rekomendasi</dt><dd>{{ sel.rekomendasi or '—' }}</dd><dt>Keyakinan sistem</dt><dd>{{ ((sel.keyakinan or 0)*100)|round|int }}%</dd>
+    <dt>Tindak lanjut</dt><dd>{{ badge(sel.status_tindak_lanjut) }}</dd><dt>Catatan verifikator</dt><dd>{{ sel.catatan_verifikator or '—' }}</dd>
+    {% if sel.asal %}<dt>Asal</dt><dd>Diteruskan dari {{ sel.asal.kode }}</dd>{% endif %}</dl>
+    {% if can_write %}
+    <form method="post" action="/temuan/{{ sel.id }}/konfirmasi" style="margin-top:8px">{{ csrf_input(csrf) }}<input type="hidden" name="next" value="/sesi/{{ s.id }}{{ qurl() }}">
+      <div class="f"><label>Catatan verifikator</label><textarea name="catatan" style="min-height:54px" placeholder="Wajib untuk menolak / justifikasi">{{ sel.catatan_verifikator or '' }}</textarea></div>
+      <div class="btns">
+        <button class="btn sm green" formaction="/temuan/{{ sel.id }}/konfirmasi">Konfirmasi Temuan</button>
+        <button class="btn sm" formaction="/temuan/{{ sel.id }}/tandai_sesuai">Tandai Sesuai</button>
+        <button class="btn sm" formaction="/temuan/{{ sel.id }}/minta_klarifikasi">Minta Klarifikasi</button>
+        <button class="btn sm danger" formaction="/temuan/{{ sel.id }}/tolak">Tolak</button>
+        <button class="btn sm" type="button" data-open="koreksiModal">Koreksi…</button>
+      </div>
+    </form>
+    {% if sel.status_validasi in ('dikonfirmasi','dikoreksi') %}
+    <form method="post" action="/temuan/{{ sel.id }}/tindak_lanjut" style="margin-top:10px;border-top:1px dashed var(--line);padding-top:8px">{{ csrf_input(csrf) }}<input type="hidden" name="next" value="/sesi/{{ s.id }}{{ qurl() }}">
+      <div class="inline-form"><div class="f" style="flex:1"><label>Status tindak lanjut</label><select name="status_tindak_lanjut">{% for t in TL %}<option {{ 'selected' if sel.status_tindak_lanjut == t }}>{{ t }}</option>{% endfor %}</select></div></div>
+      <div class="f" style="margin-top:6px"><input type="text" name="catatan" placeholder="Catatan / justifikasi tindak lanjut"></div>
+      <button class="btn sm">Simpan Tindak Lanjut</button></form>{% endif %}
+    {% endif %}
+    {% if sel.history or sel.tl %}<details class="box" style="margin-top:8px"><summary>Riwayat ({{ sel.history|length + sel.tl|length }})</summary><div>
+      {% for h in sel.history %}<div style="font-size:12px;margin-bottom:4px"><b>{{ h.aksi }}</b> oleh {{ h.nama_lengkap or '-' }} · {{ h.created_at|dt }}{% if h.catatan %}<br><span class="muted">{{ h.catatan }}</span>{% endif %}</div>{% endfor %}
+      {% for h in sel.tl %}<div style="font-size:12px;margin-bottom:4px">Tindak lanjut: <b>{{ h.status }}</b>{{ ' (otomatis)' if h.otomatis }} · {{ h.nama_lengkap or 'sistem' }} · {{ h.created_at|dt }}{% if h.catatan %}<br><span class="muted">{{ h.catatan }}</span>{% endif %}</div>{% endfor %}
+    </div></details>{% endif %}
+  </div>
+  {% endif %}
+  <form class="filters autosubmit" method="get" style="margin-bottom:8px">
+    {% for k in ['doc','view','mode','grup'] %}{% if q.get(k) %}<input type="hidden" name="{{ k }}" value="{{ q[k] }}">{% endif %}{% endfor %}
+    <select name="berkas" title="Nama berkas"><option value="">Semua berkas</option>{% for x in slots %}<option value="{{ x.jenis.kode }}" {{ 'selected' if q.berkas == x.jenis.kode }}>{{ x.jenis.nama }}</option>{% endfor %}<option value="UMUM" {{ 'selected' if q.berkas=='UMUM' }}>Umum</option></select>
+    <select name="kategori" title="Jenis temuan"><option value="">Semua jenis temuan</option>{% for k in kategori %}<option value="{{ k.kode }}" {{ 'selected' if q.kategori == k.kode }}>{{ k.nama }}</option>{% endfor %}</select>
+    <select name="keparahan"><option value="">Semua keparahan</option>{% for k in ['kritis','mayor','minor'] %}<option value="{{ k }}" {{ 'selected' if q.keparahan == k }}>{{ k|capitalize }}</option>{% endfor %}</select>
+    <select name="status"><option value="">Semua status</option>{% for k in STATUS_HASIL %}<option {{ 'selected' if q.status == k }}>{{ k }}</option>{% endfor %}</select>
+    <select name="tl"><option value="">Semua tindak lanjut</option>{% for k in TL %}<option {{ 'selected' if q.tl == k }}>{{ k }}</option>{% endfor %}</select>
+    <select name="validasi"><option value="">Semua validasi</option>{% for k, l in VALIDASI.items() if k != 'kedaluwarsa' %}<option value="{{ k }}" {{ 'selected' if q.validasi == k }}>{{ l }}</option>{% endfor %}</select>
+  </form>
+  {% if fs %}
+  <form method="post" action="/sesi/{{ s.id }}/temuan-massal" data-confirm="Terapkan aksi massal pada temuan terpilih?">{{ csrf_input(csrf) }}<input type="hidden" name="next" value="/sesi/{{ s.id }}{{ qurl() }}">
+  {% if can_write %}<div class="btns" style="margin-bottom:8px;font-size:12px"><label class="check"><input type="checkbox" data-checkall="ids"> Pilih semua</label>
+    <select name="aksi" style="width:auto;padding:3px 6px;font-size:12px"><option value="konfirmasi">Konfirmasi terpilih</option><option value="tolak">Tolak terpilih</option></select>
+    <input type="text" name="catatan" placeholder="Catatan (wajib untuk tolak)" style="width:170px;padding:3px 6px;font-size:12px"><button class="btn sm">Terapkan</button></div>{% endif %}
+  {% for f in fs %}
+    <div class="fitem {{ 'on' if sel and sel.id == f.id }}">
+      <div class="top">{% if can_write %}<input type="checkbox" name="ids" value="{{ f.id }}" style="width:auto">{% endif %}
+        {{ badge(f.status_hasil) }} {{ badge(f.keparahan, f.keparahan|capitalize) }} {{ badge(f.status_validasi, VALIDASI[f.status_validasi]) }}
+        {% if f.sumber == 'ai' %}<span class="badge info">AI</span>{% elif f.sumber == 'manual' %}<span class="badge info">Manual</span>{% elif f.sumber == 'terusan' %}<span class="badge info">Diteruskan</span>{% endif %}
+        {% if not f.terdeteksi_ulang and f.sumber in ('otomatis','ai') %}<span class="badge ok" title="Tidak terdeteksi lagi pada pemeriksaan terakhir">tidak terdeteksi lagi</span>{% endif %}</div>
+      <a href="{{ qurl(temuan=f.id, view=None) }}" class="txt" style="color:inherit;display:block">{{ f.uraian[:220] }}{{ '…' if f.uraian|length > 220 }}</a>
+      <div class="meta">{{ f.kode }} · {{ f.jenis_pemeriksaan }}{% if f.status_validasi != 'draft' %} · TL: {{ f.status_tindak_lanjut }}{% endif %}</div>
+    </div>
+  {% endfor %}</form>
+  {% else %}{{ empty("Tidak ada temuan", "Belum ada temuan untuk filter ini.") }}{% endif %}
+  {% if s.catatan %}<details class="box"><summary>Catatan draft pemeriksaan</summary><div style="white-space:pre-wrap;font-size:12.5px">{{ s.catatan }}</div></details>{% endif %}
+  </div></section>
+</div>
+
+{% if can_write %}
+<div class="modal" id="addFinding"><div class="dlg"><form method="post" action="/sesi/{{ s.id }}/temuan">{{ csrf_input(csrf) }}
+<div class="mh"><b>Tambahkan Temuan Manual</b><button class="btn sm" data-close>✕</button></div><div class="mb">
+<div class="grid g2">
+<div class="f"><label>Berkas</label><select name="jenis_kode"><option value="">Umum</option>{% for x in slots %}<option value="{{ x.jenis.kode }}" {{ 'selected' if center_doc == x.jenis.kode }}>{{ x.jenis.nama }}</option>{% endfor %}</select></div>
+<div class="f"><label>Jenis pemeriksaan</label><input type="text" name="jenis_pemeriksaan" placeholder="mis. Substansi narasi"></div>
+<div class="f"><label>Status *</label><select name="status_hasil">{% for k in STATUS_HASIL %}<option {{ 'selected' if k == 'Tidak Sesuai' }}>{{ k }}</option>{% endfor %}</select></div>
+<div class="f"><label>Keparahan *</label><select name="keparahan"><option value="kritis">Kritis</option><option value="mayor" selected>Mayor</option><option value="minor">Minor</option></select></div>
+<div class="f"><label>Lokasi data pada berkas</label><input type="text" name="lokasi" placeholder="sheet/sel/halaman/bab"></div>
+<div class="f"><label>Dokumen acuan</label><input type="text" name="dokumen_acuan"></div>
+<div class="f"><label>Nilai pada berkas</label><input type="text" name="nilai_berkas"></div>
+<div class="f"><label>Nilai pada acuan</label><input type="text" name="nilai_acuan"></div>
+</div>
+<div class="f"><label>Uraian temuan *</label><textarea name="uraian" required></textarea></div>
+<div class="f"><label>Bukti (kutipan teks/nilai sumber)</label><textarea name="bukti" style="min-height:50px"></textarea></div>
+<div class="f"><label>Rekomendasi perbaikan</label><textarea name="rekomendasi" style="min-height:50px"></textarea></div>
+<div class="f"><label>Catatan verifikator</label><input type="text" name="catatan"></div>
+</div><div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">Simpan Temuan</button></div></form></div></div>
+<div class="modal" id="draftModal"><div class="dlg"><form method="post" action="/sesi/{{ s.id }}/draft">{{ csrf_input(csrf) }}
+<div class="mh"><b>Simpan Draft Pemeriksaan</b><button class="btn sm" data-close>✕</button></div><div class="mb">
+<p class="muted">Seluruh keputusan atas temuan tersimpan otomatis. Gunakan catatan ini untuk progres/pesan bagi anggota tim.</p>
+<textarea name="catatan" style="min-height:140px">{{ s.catatan or '' }}</textarea></div>
+<div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">Simpan Draft</button></div></form></div></div>
+{% if sel %}<div class="modal" id="koreksiModal"><div class="dlg"><form method="post" action="/temuan/{{ sel.id }}/koreksi">{{ csrf_input(csrf) }}<input type="hidden" name="next" value="/sesi/{{ s.id }}{{ qurl() }}">
+<div class="mh"><b>Koreksi Temuan {{ sel.kode }}</b><button class="btn sm" data-close>✕</button></div><div class="mb">
+<div class="grid g2"><div class="f"><label>Status</label><select name="status_hasil">{% for k in STATUS_HASIL %}<option {{ 'selected' if sel.status_hasil == k }}>{{ k }}</option>{% endfor %}</select></div>
+<div class="f"><label>Keparahan</label><select name="keparahan">{% for k in ['kritis','mayor','minor'] %}<option value="{{ k }}" {{ 'selected' if sel.keparahan == k }}>{{ k|capitalize }}</option>{% endfor %}</select></div>
+<div class="f"><label>Nilai pada berkas</label><input type="text" name="nilai_berkas" value="{{ sel.nilai_berkas or '' }}"></div><div class="f"><label>Nilai pada acuan</label><input type="text" name="nilai_acuan" value="{{ sel.nilai_acuan or '' }}"></div></div>
+<div class="f"><label>Selisih</label><input type="text" name="selisih" value="{{ sel.selisih or '' }}"></div>
+<div class="f"><label>Uraian</label><textarea name="uraian">{{ sel.uraian }}</textarea></div>
+<div class="f"><label>Rekomendasi</label><textarea name="rekomendasi">{{ sel.rekomendasi or '' }}</textarea></div>
+<div class="f"><label>Catatan verifikator</label><input type="text" name="catatan" value="{{ sel.catatan_verifikator or '' }}"></div>
+</div><div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">Simpan Koreksi</button></div></form></div></div>{% endif %}
+{% endif %}
+{% if has_role('supervisor') %}<div class="modal" id="lockModal"><div class="dlg" style="width:460px"><form method="post" action="/sesi/{{ s.id }}/kunci">{{ csrf_input(csrf) }}
+<div class="mh"><b>{{ 'Buka kunci' if s.terkunci else 'Kunci' }} hasil verifikasi</b><button class="btn sm" data-close>✕</button></div><div class="mb">
+<div class="f"><label>Alasan *</label><textarea name="alasan" required></textarea></div></div>
+<div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">{{ 'Buka Kunci' if s.terkunci else 'Kunci' }}</button></div></form></div></div>{% endif %}
+{% endblock %}

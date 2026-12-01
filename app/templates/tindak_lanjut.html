@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "macros.html" import pager, badge, empty %}
+{% block title %}Monitoring Tindak Lanjut{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Monitoring Tindak Lanjut</h1><p>Pengendalian perbaikan dokumen dan status tindak lanjut temuan terkonfirmasi.</p></div>
+<form class="filters autosubmit" method="get"><select name="tahapan"><option value="">Semua tahapan</option>{% for t in tahapan %}<option value="{{ t.id }}" {{ 'selected' if q.tahapan == t.id|string }}>{{ t.nama }}</option>{% endfor %}</select>
+<select name="status"><option value="">Semua status verifikasi</option>{% for s in SESSION_STATUSES %}<option {{ 'selected' if q.status == s }}>{{ s }}</option>{% endfor %}</select></form></div>
+<div class="card tight"><div class="card-h"><h2>Status verifikasi per Perangkat Daerah</h2></div><div class="card-b">
+{% if sessions %}<div class="tbl-wrap"><table class="t dt compact" data-page="20"><thead><tr><th>Perangkat Daerah</th><th>Tahapan</th><th>Status Verifikasi</th><th class="num">Temuan terkonfirmasi</th><th class="num">Belum ditindaklanjuti</th><th>Aksi</th></tr></thead>
+<tbody>{% for r in sessions %}<tr><td>{{ r.pd.nama }}</td><td>{{ r.tahapan.nama }}</td><td>{{ badge(r.status) }}</td><td class="num">{{ r.sev.kritis + r.sev.mayor + r.sev.minor }}</td><td class="num">{{ r.terbuka }}</td><td><a class="btn sm" href="/sesi/{{ r.session.id }}?tl=Belum Ditindaklanjuti">Buka</a></td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty("Belum ada sesi verifikasi") }}{% endif %}</div></div>
+<div class="card tight"><div class="card-h"><h2>Temuan yang perlu ditindaklanjuti</h2>
+<form class="filters autosubmit" method="get"><input type="hidden" name="tahapan" value="{{ q.tahapan or '' }}"><select name="tl"><option value="">Belum tuntas</option>{% for k in TL %}<option {{ 'selected' if q.tl == k }}>{{ k }}</option>{% endfor %}</select>
+<select name="keparahan"><option value="">Semua keparahan</option>{% for k in ['kritis','mayor','minor'] %}<option value="{{ k }}" {{ 'selected' if q.keparahan == k }}>{{ k|capitalize }}</option>{% endfor %}</select></form></div><div class="card-b">
+{% if pg.rows %}<div class="tbl-wrap"><table class="t compact"><thead><tr><th>ID</th><th>Perangkat Daerah</th><th>Tahapan</th><th>Uraian</th><th>Rekomendasi</th><th>Keparahan</th><th>Tindak Lanjut</th></tr></thead>
+<tbody>{% for f in pg.rows %}<tr><td><a class="mono" href="/sesi/{{ f.session_id }}?temuan={{ f.id }}">{{ f.kode }}</a></td><td>{{ f.pd_nama }}</td><td>{{ f.tahapan_nama }}</td><td>{{ f.uraian[:180] }}</td><td><small>{{ (f.rekomendasi or '')[:160] }}</small></td><td>{{ badge(f.keparahan) }}</td><td>{{ badge(f.status_tindak_lanjut) }}</td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}{% else %}{{ empty("Tidak ada temuan yang perlu ditindaklanjuti") }}{% endif %}</div></div>
+{% endblock %}

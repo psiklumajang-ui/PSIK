@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% from "macros.html" import pager, badge, empty, csrf_input %}
+{% block title %}{{ ent.judul }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/master">Master Data</a> /</div>
+<div class="page-head"><div><h1>{{ ent.judul }}</h1></div>
+  <div class="btns">
+    <a class="btn primary" href="/master/{{ name }}/baru">+ Tambah</a>
+    <a class="btn" href="/master/{{ name }}/ekspor?format=xlsx">Ekspor XLSX</a>
+    <a class="btn" href="/master/{{ name }}/ekspor?format=csv">Ekspor CSV</a>
+    <button class="btn" data-open="importModal">Impor</button>
+  </div>
+</div>
+<div class="card tight"><div class="card-b">
+<form class="filters" method="get" style="margin-bottom:10px">
+  <div><label>Cari</label><input type="search" name="q" value="{{ q }}" placeholder="Kata kunci"></div>
+  <div><label>Status</label><select name="aktif"><option value="">Semua</option><option value="1" {{ 'selected' if aktif=='1' }}>Aktif</option><option value="0" {{ 'selected' if aktif=='0' }}>Nonaktif</option></select></div>
+  <button class="btn">Terapkan</button>
+</form>
+{% if pg.rows %}
+<div class="tbl-wrap"><table class="t">
+<thead><tr>{% for f in list_fields %}{% set s = f[0] if urut != f[0] else '-' ~ f[0] %}<th><a href="?q={{ q }}&aktif={{ aktif }}&urut={{ s }}" style="color:inherit">{{ f[1] }}{% if urut == f[0] %} ↑{% elif urut == '-' ~ f[0] %} ↓{% endif %}</a></th>{% endfor %}<th>Status</th><th>Aksi</th></tr></thead>
+<tbody>{% for r in pg.rows %}<tr>
+  {% for f in list_fields %}<td>{% if f[0] in fk %}{{ fk[f[0]].get(r[f[0]], '—') }}{% elif f[2] == 'bool' %}{{ 'Ya' if r[f[0]] else 'Tidak' }}{% else %}{{ r[f[0]] if r[f[0]] is not none else '—' }}{% endif %}</td>{% endfor %}
+  <td>{{ badge('ok' if r.is_active else 'muted', 'Aktif' if r.is_active else 'Nonaktif') }}</td>
+  <td class="btns"><a class="btn sm" href="/master/{{ name }}/{{ r.id }}">Ubah</a>
+    <form method="post" action="/master/{{ name }}/{{ r.id }}/status" data-confirm="{{ 'Nonaktifkan' if r.is_active else 'Aktifkan' }} data ini?">{{ csrf_input(csrf) }}<button class="btn sm {{ 'danger' if r.is_active }}">{{ 'Nonaktifkan' if r.is_active else 'Aktifkan' }}</button></form></td>
+</tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}
+{% else %}{{ empty("Belum ada data", "Tambahkan data atau impor dari berkas CSV/XLSX.") }}{% endif %}
+</div></div>
+<div class="modal" id="importModal"><div class="dlg">
+  <form method="post" action="/master/{{ name }}/impor" enctype="multipart/form-data" data-loading="Mengimpor data…">{{ csrf_input(csrf) }}
+  <div class="mh"><b>Impor {{ ent.judul }}</b><button class="btn sm" data-close>✕</button></div>
+  <div class="mb">
+    <p class="muted">Berkas CSV (pemisah koma/titik koma) atau XLSX dengan baris pertama berisi nama kolom:<br><code>{% for f in ent.fields %}{{ f[0] }}{{ ', ' if not loop.last }}{% endfor %}</code>, opsional <code>is_active</code>. Unduh hasil ekspor sebagai contoh format.</p>
+    <div class="f"><label>Berkas</label><input type="file" name="berkas" accept=".csv,.xlsx" required></div>
+    <div class="f"><label>Mode</label><select name="mode"><option value="tambah_perbarui">Tambah data baru & perbarui data yang sudah ada (berdasarkan kunci unik)</option><option value="tambah">Hanya tambah data baru</option></select></div>
+    <p class="hint muted">Kolom relasi (mis. kecamatan_id, pd_id) diisi dengan ID numerik dari master terkait.</p>
+  </div>
+  <div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">Impor</button></div>
+  </form></div></div>
+{% endblock %}

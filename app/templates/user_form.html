@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% from "macros.html" import errors as errs, csrf_input %}
+{% block title %}Pengguna{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/pengguna">Manajemen Pengguna</a> /</div>
+<div class="page-head"><h1>{{ 'Ubah' if u and u.id else 'Tambah' }} Pengguna</h1></div>
+<div class="card" style="max-width:720px">{{ errs(errors) }}
+<form method="post" autocomplete="off">{{ csrf_input(csrf) }}
+<div class="grid g2">
+<div class="f"><label>Nama pengguna *</label><input type="text" name="username" value="{{ u.username if u else '' }}" required></div>
+<div class="f"><label>Nama lengkap *</label><input type="text" name="nama_lengkap" value="{{ u.nama_lengkap if u else '' }}" required></div>
+<div class="f"><label>NIP</label><input type="text" name="nip" value="{{ (u.nip or '') if u else '' }}"></div>
+<div class="f"><label>Jabatan</label><input type="text" name="jabatan" value="{{ (u.jabatan or '') if u else '' }}"></div>
+<div class="f"><label>Email</label><input type="email" name="email" value="{{ (u.email or '') if u else '' }}"></div>
+<div class="f"><label>{{ 'Atur ulang kata sandi' if u and u.id else 'Kata sandi awal *' }}</label><input type="password" name="password" autocomplete="new-password"><div class="hint">Pengguna wajib mengganti kata sandi saat login berikutnya.</div></div>
+</div>
+<div class="f"><label>Peran *</label>{% for k, l in ROLE_LABELS.items() %}<label class="check"><input type="checkbox" name="roles" value="{{ k }}" {{ 'checked' if u and k in (u.roles or []) }}> {{ l }}</label>{% endfor %}</div>
+<div class="btns"><button class="btn primary">Simpan</button><a class="btn" href="/pengguna">Batal</a></div>
+</form></div>
+{% endblock %}

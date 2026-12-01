@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% from "macros.html" import badge, empty %}
+{% block title %}Rekapitulasi dan Laporan{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Rekapitulasi dan Laporan</h1><p>Rekap hasil verifikasi seluruh tahapan Tahun {{ year.tahun if year }}.</p></div>
+<a class="btn primary" href="/laporan?ekspor=xlsx">Unduh Rekap (XLSX)</a></div>
+{% for d in data %}
+<div class="card tight"><div class="card-h"><h2>{{ d.tahapan.nama }}</h2></div><div class="card-b">
+{% if d.rows %}<div class="tbl-wrap"><table class="t dt compact"><thead><tr><th>Perangkat Daerah</th><th>Kelengkapan</th><th>Status</th><th class="num">Skor kesesuaian</th><th class="num">Ketercakupan</th><th class="num">Kritis</th><th class="num">Mayor</th><th class="num">Minor</th><th class="num">Belum ditindaklanjuti</th><th>BA</th></tr></thead>
+<tbody>{% for r in d.rows %}<tr><td>{{ r.pd.nama }}</td><td>{{ r.dok }}/{{ r.wajib }}</td><td>{{ badge(r.status) }}</td>
+<td class="num">{{ (r.session.skor_kesesuaian ~ '%') if r.session and r.session.skor_kesesuaian is not none else '—' }}</td>
+<td class="num">{{ (r.session.ketercakupan ~ '%') if r.session and r.session.ketercakupan is not none else '—' }}</td>
+<td class="num">{{ r.sev.kritis }}</td><td class="num">{{ r.sev.mayor }}</td><td class="num">{{ r.sev.minor }}</td><td class="num">{{ r.terbuka }}</td>
+<td>{{ r.ba.status if r.ba else '—' }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty("Belum ada data") }}{% endif %}</div></div>
+{% endfor %}
+<div class="card"><h2>Rekap jenis temuan terkonfirmasi</h2>
+{% if kat %}<div class="tbl-wrap"><table class="t dt compact"><thead><tr><th>Tahapan</th><th>Kategori</th><th>Keparahan</th><th class="num">Jumlah</th></tr></thead>
+<tbody>{% for k in kat %}<tr><td>{{ k.tahapan }}</td><td>{{ k.kategori }}</td><td>{{ badge(k.keparahan) }}</td><td class="num">{{ k.n }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty("Belum ada temuan terkonfirmasi") }}{% endif %}
+<p class="muted" style="font-size:12px;margin-top:10px">Skor kesesuaian dihitung dari kriteria pemeriksaan yang berlaku dan telah dapat dievaluasi (Sesuai = 1, Perlu Klarifikasi = 0,5, Tidak Sesuai = 0). Ketercakupan = proporsi kriteria yang dapat dievaluasi dibanding seluruh kriteria yang relevan.</p></div>
+{% endblock %}

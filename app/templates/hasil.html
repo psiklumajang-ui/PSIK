@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% from "macros.html" import pager, badge, empty %}
+{% block title %}Hasil Pemeriksaan{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Hasil Pemeriksaan</h1><p>Temuan sistem/AI (draft) dipisahkan dari temuan yang telah dikonfirmasi verifikator. Hanya temuan terkonfirmasi yang menjadi keputusan resmi.</p></div>
+<a class="btn" href="{{ request.url.path }}?{{ request.url.query }}&ekspor=xlsx">Ekspor XLSX</a></div>
+<div class="tabs">
+  <a href="?tab=terkonfirmasi" class="{{ 'on' if tab=='terkonfirmasi' }}">Temuan terkonfirmasi (resmi)</a>
+  <a href="?tab=sistem" class="{{ 'on' if tab=='sistem' }}">Temuan sistem/AI belum divalidasi</a>
+  <a href="?tab=semua" class="{{ 'on' if tab=='semua' }}">Semua</a>
+</div>
+<div class="card tight"><div class="card-b">
+<form class="filters autosubmit" method="get" style="margin-bottom:10px"><input type="hidden" name="tab" value="{{ tab }}">
+<select name="pd"><option value="">Semua PD</option>{% for p in pds %}<option value="{{ p.id }}" {{ 'selected' if q.pd == p.id|string }}>{{ p.nama }}</option>{% endfor %}</select>
+<select name="tahapan"><option value="">Semua tahapan</option>{% for t in tahapan %}<option value="{{ t.id }}" {{ 'selected' if q.tahapan == t.id|string }}>{{ t.nama }}</option>{% endfor %}</select>
+<select name="berkas"><option value="">Semua berkas</option>{% for j in jenis %}<option value="{{ j.kode }}" {{ 'selected' if q.berkas == j.kode }}>{{ j.nama }}</option>{% endfor %}</select>
+<select name="kategori"><option value="">Semua jenis temuan</option>{% for k in kategori %}<option value="{{ k.kode }}" {{ 'selected' if q.kategori == k.kode }}>{{ k.nama }}</option>{% endfor %}</select>
+<select name="keparahan"><option value="">Semua keparahan</option>{% for k in ['kritis','mayor','minor'] %}<option value="{{ k }}" {{ 'selected' if q.keparahan == k }}>{{ k|capitalize }}</option>{% endfor %}</select>
+<select name="status"><option value="">Semua status</option>{% for k in STATUS_HASIL %}<option {{ 'selected' if q.status == k }}>{{ k }}</option>{% endfor %}</select>
+<select name="tl"><option value="">Semua tindak lanjut</option>{% for k in TL %}<option {{ 'selected' if q.tl == k }}>{{ k }}</option>{% endfor %}</select>
+<input type="search" name="cari" value="{{ q.cari or '' }}" placeholder="Cari uraian / ID"><button class="btn">Cari</button></form>
+{% if pg.rows %}<div class="tbl-wrap"><table class="t compact"><thead><tr><th>ID Temuan</th><th>Perangkat Daerah / Tahapan</th><th>Berkas / Lokasi</th><th>Uraian</th><th>Nilai berkas ↔ acuan</th><th>Status</th><th>Keparahan</th><th>Validasi</th><th>Tindak Lanjut</th></tr></thead>
+<tbody>{% for f in pg.rows %}<tr><td><a href="/sesi/{{ f.session_id }}?temuan={{ f.id }}" class="mono">{{ f.kode }}</a><br><small class="muted">{{ f.sumber }}</small></td>
+<td>{{ f.pd_nama }}<br><small>{{ f.tahapan_nama }}</small></td><td><small>{{ f.lokasi or f.nama_berkas or '—' }}</small></td><td>{{ f.uraian[:200] }}</td>
+<td><small>{{ f.nilai_berkas or '—' }} ↔ {{ f.nilai_acuan or '—' }}{% if f.selisih %}<br>selisih {{ f.selisih }}{% endif %}</small></td>
+<td>{{ badge(f.status_hasil) }}</td><td>{{ badge(f.keparahan) }}</td><td>{{ badge(f.status_validasi) }}</td><td>{{ badge(f.status_tindak_lanjut) }}</td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}{% else %}{{ empty("Tidak ada temuan") }}{% endif %}
+</div></div>
+{% endblock %}

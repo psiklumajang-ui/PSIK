@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}">
+<title>{% block title %}{{ title or "SIVERENJA" }}{% endblock %} · SIVERENJA</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% set ICONS = {"dashboard":"▦","master":"☰","acuan":"❐","verifikasi":"✓","hasil":"◉","tindak":"↻","ba":"✎","laporan":"▤","pengguna":"☺","pengaturan":"⚙","log":"≡"} %}
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      {% if has_logo %}<img src="/logo" alt="Logo">{% else %}<div class="brand-mark">SV</div>{% endif %}
+      <div class="brand-txt"><b>SIVERENJA</b><span>Verifikasi Renja PD 2028</span></div>
+    </div>
+    <ul class="nav">
+      {% for key, label, href, roles in menu %}
+        {% if key == "verifikasi" %}
+          <li><span class="grp"><span class="ico">{{ ICONS[key] }}</span><span class="lbl">{{ label }}</span></span></li>
+          <li class="sub">{% for t in tahapan_menu %}
+            <a href="/verifikasi/{{ t.kode|lower }}" class="{{ 'active' if path.startswith('/verifikasi/' ~ t.kode|lower) }}"><span class="lbl">{{ t.nama|replace(' Renja PD','')|replace('Rancangan Awal','Ranwal')|replace('Rancangan Akhir','Rankhir') }} Renja</span></a>
+          {% endfor %}</li>
+        {% else %}
+          <li><a href="{{ href }}" class="{{ 'active' if (href == '/' and path == '/') or (href != '/' and path.startswith(href)) }}" title="{{ label }}"><span class="ico">{{ ICONS[key] }}</span><span class="lbl">{{ label }}</span></a></li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+    <div class="side-foot">Bapperida Kabupaten Lumajang<br>Akses internal</div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn sm" id="navToggle" type="button" aria-label="Perkecil menu">☰</button>
+      <div class="inst"><b>{{ nama_instansi }}</b><br><span>{{ nama_unit }} · Verifikasi dan Pengendalian Konsistensi Dokumen Perencanaan Tahun 2028</span></div>
+      <div class="spacer"></div>
+      {% if user %}
+      <div class="userbox">
+        <div style="text-align:right;line-height:1.2"><b>{{ user.nama_lengkap }}</b><br>{% for r in user.roles %}<span class="role">{{ ROLE_LABELS[r] }}</span> {% endfor %}</div>
+        <a class="btn sm" href="/akun/password">Kata sandi</a>
+        <form method="post" action="/logout" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn sm">Keluar</button></form>
+      </div>
+      {% endif %}
+    </header>
+    <main class="content {% block wide %}{% endblock %}">
+      {% if flash %}<div class="alert {{ flash.kind }}">{{ flash.msg }}</div>{% endif %}
+      <div id="jsMsg" style="display:none"></div>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<div class="loading" id="loading"><div class="spinner"></div><div id="loadingMsg">Memproses…</div></div>
+<div class="modal" id="confirmModal"><div class="dlg" style="width:440px"><div class="mh"><b>Konfirmasi</b></div><div class="mb" id="confirmText"></div>
+<div class="mf"><button class="btn" id="confirmNo" type="button">Batal</button><button class="btn primary" id="confirmYes" type="button">Ya, lanjutkan</button></div></div></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

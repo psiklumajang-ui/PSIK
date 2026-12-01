@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "macros.html" import pager, empty %}
+{% block title %}Log Aktivitas{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Log Aktivitas</h1><p>Audit trail login, unggah, perubahan, validasi, dan finalisasi.</p></div></div>
+<div class="card tight"><div class="card-b">
+<form class="filters" method="get" style="margin-bottom:10px">
+<div><label>Aksi</label><select name="aksi"><option value="">Semua</option>{% for a in aksi_list %}<option {{ 'selected' if q.aksi == a }}>{{ a }}</option>{% endfor %}</select></div>
+<div><label>Pengguna</label><input type="text" name="pengguna" value="{{ q.pengguna or '' }}"></div>
+<div><label>Dari</label><input type="date" name="dari" value="{{ q.dari or '' }}"></div><div><label>Sampai</label><input type="date" name="sampai" value="{{ q.sampai or '' }}"></div>
+<button class="btn">Terapkan</button></form>
+{% if pg.rows %}<div class="tbl-wrap"><table class="t compact"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Entitas</th><th>Detail</th><th>IP</th></tr></thead>
+<tbody>{% for r in pg.rows %}<tr><td style="white-space:nowrap">{{ r.created_at|dt }}</td><td>{{ r.username or '—' }}</td><td><code>{{ r.aksi }}</code></td><td>{{ r.entitas or '' }} {{ ('#' ~ r.entitas_id) if r.entitas_id }}</td><td><small class="mono" style="word-break:break-all">{{ (r.detail or '')[:300] }}</small></td><td><small>{{ r.ip or '' }}</small></td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}{% else %}{{ empty("Belum ada aktivitas") }}{% endif %}
+</div></div>
+{% endblock %}

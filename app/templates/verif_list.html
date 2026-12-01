@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "macros.html" import badge, progress, empty %}
+{% block title %}{{ t.nama }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs">Verifikasi Renja {{ t.tahun }} /</div><h1>{{ t.nama }} Tahun {{ t.tahun }}</h1>
+<p>Status tahapan: {{ badge('ok' if t.status=='dibuka' else 'muted', t.status|capitalize) }}{% if t.tanggal_mulai %} · {{ t.tanggal_mulai }} s.d. {{ t.tanggal_selesai or '…' }}{% endif %}</p></div>
+<form class="filters" method="get"><div><label>Cari PD</label><input type="search" name="q" value="{{ q }}"></div>
+<div><label>Status</label><select name="status"><option value="">Semua</option>{% for s in ['Belum Diperiksa','Sedang Diperiksa','Memerlukan Perbaikan','Dalam Proses Perbaikan','Pemeriksaan Ulang','Selesai Diverifikasi','Difinalisasi'] %}<option {{ 'selected' if st==s }}>{{ s }}</option>{% endfor %}</select></div><button class="btn">Terapkan</button></form></div>
+<div class="card tight"><div class="card-b">
+{% if rows %}<div class="tbl-wrap"><table class="t"><thead><tr><th>Perangkat Daerah</th><th>Verifikator</th><th>Kelengkapan Berkas</th><th>Status Verifikasi</th><th class="num">Temuan</th><th>Skor / Cakupan</th><th>Aksi</th></tr></thead>
+<tbody>{% for r in rows %}<tr><td><b>{{ r.pd.nama }}</b><br><small class="muted">{{ r.pd.kode }}</small></td><td>{{ r.verifikator|join(', ') or '—' }}</td>
+<td style="min-width:150px">{{ r.dok }} dari {{ r.wajib }} dokumen {{ progress((100*r.dok/(r.wajib or 1))|int) }}</td>
+<td>{{ badge(r.status) }}</td><td class="num">{{ r.temuan }}</td>
+<td>{% if r.session and r.session.skor_kesesuaian is not none %}{{ r.session.skor_kesesuaian }}% / {{ r.session.ketercakupan }}%{% else %}—{% endif %}</td>
+<td class="btns"><a class="btn sm primary" href="/verifikasi/{{ t.kode|lower }}/{{ r.pd.id }}">Berkas</a>{% if r.session %}<a class="btn sm" href="/sesi/{{ r.session.id }}">Workspace</a>{% else %}<a class="btn sm" href="/sesi/buka?pd={{ r.pd.id }}&tahapan={{ t.id }}">Workspace</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty("Tidak ada Perangkat Daerah", "Verifikator hanya melihat Perangkat Daerah sesuai penugasan.") }}{% endif %}
+</div></div>
+{% endblock %}

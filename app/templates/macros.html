@@ -1,0 +1,12 @@
+{% macro badge(v, label=None) -%}<span class="badge {{ v|sc }}">{{ label or v }}</span>{%- endmacro %}
+{% macro pager(pg) -%}
+<div class="pager">
+  <span>{{ pg.total }} data · Halaman {{ pg.page }} dari {{ pg.pages }}</span>
+  {% if pg.prev %}<a class="btn sm" href="{{ pg.prev }}">‹ Sebelumnya</a>{% else %}<span class="btn sm disabled">‹ Sebelumnya</span>{% endif %}
+  {% if pg.next %}<a class="btn sm" href="{{ pg.next }}">Berikutnya ›</a>{% else %}<span class="btn sm disabled">Berikutnya ›</span>{% endif %}
+</div>
+{%- endmacro %}
+{% macro empty(title, text='') -%}<div class="empty"><b>{{ title }}</b>{{ text }}</div>{%- endmacro %}
+{% macro csrf_input(csrf) -%}<input type="hidden" name="csrf_token" value="{{ csrf }}">{%- endmacro %}
+{% macro errors(errs) -%}{% if errs %}<ul class="errors">{% for e in errs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}{%- endmacro %}
+{% macro progress(p, cls='') -%}<div class="progress {{ cls }}" title="{{ p }}%"><span style="width:{{ p }}%"></span></div>{%- endmacro %}

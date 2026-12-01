@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Galat {{ code }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:40px auto;text-align:center">
+  <div style="font-size:40px;font-weight:700;color:var(--navy)">{{ code }}</div>
+  <p>{{ message }}</p>
+  <a class="btn" href="/">Kembali ke Dashboard</a>
+</div>
+{% endblock %}

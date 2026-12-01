@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% from "macros.html" import badge, empty %}
+{% block title %}Persandingan {{ s.pd_nama }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/sesi/{{ s.id }}">Workspace {{ s.pd_nama }}</a> /</div>
+<div class="page-head"><div><h1>Konsistensi Antarberkas</h1><p>{{ s.pd_nama }} · {{ s.tahapan_nama }} {{ s.tahun }} · berdasarkan hasil pemeriksaan terakhir ({{ s.terakhir_dijalankan|dt }}).</p></div></div>
+{% set COLORS = {'Tidak Sesuai':'#c0392b','Perlu Klarifikasi':'#e0a030','Sesuai':'#2f8f62','Belum Dapat Diverifikasi':'#9aa5b1','Tidak Relevan':'#c9d0d8', None:'#c9d0d8'} %}
+<div class="grid g2">
+<div class="card"><h2>Diagram keterkaitan dokumen</h2>
+{% set n = nodes|length %}
+{% if n %}
+<svg class="diagram" viewBox="0 0 760 {{ diag_h }}" role="img" aria-label="Diagram keterkaitan dokumen">
+  {% for r in rels %}{% set a = pos[r.a] %}{% set b = pos[r.b] %}{% set col = COLORS[r.status] %}
+  {% if a[0] == b[0] %}{% set d = 'M %s,%s C %s,%s %s,%s %s,%s'|format(a[0]+95, a[1], a[0]+170, a[1], b[0]+170, b[1], b[0]+95, b[1]) %}
+  {% elif a[0] < b[0] %}{% set d = 'M %s,%s C %s,%s %s,%s %s,%s'|format(a[0]+95, a[1], (a[0]+b[0])/2, a[1], (a[0]+b[0])/2, b[1], b[0]-95, b[1]) %}
+  {% else %}{% set d = 'M %s,%s C %s,%s %s,%s %s,%s'|format(a[0]-95, a[1], (a[0]+b[0])/2, a[1], (a[0]+b[0])/2, b[1], b[0]+95, b[1]) %}{% endif %}
+  <path d="{{ d }}" fill="none" stroke="{{ col }}" stroke-width="{{ 3 if r.status in ('Tidak Sesuai','Perlu Klarifikasi') else 2 }}" opacity=".85"><title>{{ names.get(r.a, r.a) }} ↔ {{ names.get(r.b.split('@')[0], r.b) }}: {{ r.status or 'belum diperiksa' }}</title></path>{% endfor %}
+  {% for k in nodes %}{% set p = pos[k] %}{% set acuan = k not in pd_kinds %}
+  <g><rect x="{{ p[0]-95 }}" y="{{ p[1]-17 }}" width="190" height="34" rx="6" fill="{{ '#eef3f9' if acuan else '#17324f' }}" stroke="#17324f"/>
+  <text x="{{ p[0] }}" y="{{ p[1]+4 }}" text-anchor="middle" font-size="11" fill="{{ '#17324f' if acuan else '#fff' }}">{{ (names.get(k.split('@')[0], k)|replace('Matriks ','')|replace('Tabel ','')|replace('Perangkat Daerah','PD'))[:30] }}{{ ' (sebelumnya)' if '@' in k }}</text></g>{% endfor %}
+</svg>
+<div class="legend"><span><i style="background:#c0392b"></i>Tidak sesuai</span><span><i style="background:#e0a030"></i>Perlu klarifikasi</span><span><i style="background:#2f8f62"></i>Sesuai</span><span><i style="background:#9aa5b1"></i>Belum dapat diverifikasi</span><span><i style="background:#17324f"></i>Berkas PD</span><span><i style="background:#eef3f9;border:1px solid #17324f"></i>Dokumen acuan</span></div>
+{% else %}{{ empty("Belum ada aturan antarberkas aktif") }}{% endif %}
+</div>
+<div class="card"><h2>Matriks hubungan konsistensi</h2>
+<div class="tbl-wrap"><table class="t compact matrix"><thead><tr><th>Berkas</th><th>Dibandingkan dengan</th><th>Status</th><th>Kriteria</th></tr></thead><tbody>
+{% for r in rels %}<tr><td>{{ names.get(r.a, r.a) }}</td><td>{{ names.get(r.b.split('@')[0], r.b) }}{{ ' (tahapan sebelumnya)' if '@' in r.b }}</td><td>{{ badge(r.status, r.status or 'Belum diperiksa') }}</td>
+<td>{% for x in r.rules %}<a href="?aturan={{ x.id }}" title="{{ x.nama }}" class="badge {{ (x.res.status if x.res else '')|sc }}" style="margin:1px">{{ x.kode }}</a>{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div></div>
+</div>
+<div class="card tight"><div class="card-h"><h2>Tabel persandingan {% if table %}— {{ table.rule.kode }} {{ table.rule.nama }}{% endif %}</h2>
+<form class="filters autosubmit" method="get"><select name="aturan"><option value="">Pilih kriteria…</option>{% for r in rules %}<option value="{{ r.id }}" {{ 'selected' if table and table.rule.id == r.id }}>{{ r.kode }} · {{ r.nama }}</option>{% endfor %}</select></form></div>
+<div class="card-b">
+{% if table %}<p class="muted">{{ table.pesan }}</p>
+{% if table.rows %}<div class="tbl-wrap"><table class="t dt compact" data-page="50"><thead><tr><th>Kode / Uraian / Indikator</th><th>{{ table.label_a }}</th><th>{{ table.label_b }}</th><th>Status</th><th class="num">Kemiripan</th><th>Lokasi berkas</th><th>Lokasi pembanding</th></tr></thead><tbody>
+{% for r in table.rows %}<tr><td>{{ r.label }}</td><td>{{ r.a }}</td><td>{{ r.b }}</td><td>{{ badge(r.status) }}</td><td class="num">{{ ((r.kemiripan*100)|round|int ~ '%') if r.kemiripan is not none else '—' }}</td><td><small>{{ r.a_loc }}</small></td><td><small>{{ r.b_loc }}</small></td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% else %}{{ empty("Pilih kriteria", "Tabel persandingan menampilkan seluruh pasangan data (termasuk yang sesuai) beserta lokasi sumbernya.") }}{% endif %}
+</div></div>
+{% endblock %}

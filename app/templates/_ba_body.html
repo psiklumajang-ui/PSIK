@@ -1,0 +1,25 @@
+<div class="paper">
+  <div class="kop">{% if has_logo %}<img src="/logo" alt="Logo">{% endif %}<div class="k">{% for l in c.kop_baris %}<b>{{ l }}</b>{% endfor %}{% if c.kop_alamat %}<small>{{ c.kop_alamat }}</small>{% endif %}</div></div>
+  {% for ln in fill(c.judul, c).split('\n') %}<div class="judul">{{ ln }}</div>{% endfor %}
+  <div style="text-align:center;margin-bottom:12px">Nomor: {{ c.nomor or '.................' }}</div>
+  <p style="text-align:justify">{{ fill(c.pembuka_template, c) }}</p>
+  <h4>A. Identitas</h4>
+  <table class="ba"><tbody><tr><td style="width:32%">Perangkat Daerah</td><td>{{ c.pd_nama }}</td></tr><tr><td>Tahapan Verifikasi</td><td>{{ c.tahapan }} Tahun {{ c.tahun }}</td></tr>
+  <tr><td>Hari/Tanggal</td><td>{{ vars.hari }}, {{ vars.tanggal_teks }}</td></tr><tr><td>Waktu/Tempat</td><td>{{ c.waktu }} WIB / {{ c.tempat }}</td></tr></tbody></table>
+  <h4>B. Tim Verifikator</h4>
+  <table class="ba"><thead><tr><th>No</th><th>Nama</th><th>NIP</th><th>Jabatan</th><th>Peran</th></tr></thead><tbody>{% for m in c.tim %}<tr><td>{{ loop.index }}</td><td>{{ m.nama }}</td><td>{{ m.nip or '-' }}</td><td>{{ m.jabatan or '-' }}</td><td>{{ (m.peran or '')|capitalize }}</td></tr>{% else %}<tr><td colspan="5">Belum ada penugasan</td></tr>{% endfor %}</tbody></table>
+  <h4>C. Dasar dan Dokumen Acuan Pemeriksaan</h4><p>{{ c.dasar_pengantar }}</p><ol>{% for d in c.dasar %}<li>{{ d }}</li>{% else %}<li>Belum ada dokumen acuan yang digunakan.</li>{% endfor %}</ol>
+  <h4>D. Kelengkapan Dokumen</h4>
+  <table class="ba"><thead><tr><th>No</th><th>Berkas</th><th>Status</th><th>Versi</th><th>Nama Berkas</th></tr></thead><tbody>{% for k in c.kelengkapan %}<tr><td>{{ loop.index }}</td><td>{{ k.berkas }}</td><td>{{ k.status }}</td><td>{{ k.versi or '-' }}</td><td>{{ k.nama_berkas or '-' }}</td></tr>{% endfor %}</tbody></table>
+  <p>{{ c.kelengkapan_ringkas }}</p>
+  <h4>E. Ringkasan Hasil Pemeriksaan</h4><p style="text-align:justify">{{ c.ringkasan_teks }}</p>
+  <h4>F. Matriks Temuan dan Rekomendasi</h4>
+  <table class="ba"><thead><tr><th style="width:5%">No.</th><th style="width:20%">Berkas/Aspek Pemeriksaan</th><th>Uraian Hasil Pemeriksaan</th><th style="width:25%">Rekomendasi Perbaikan</th><th style="width:12%">Status</th></tr></thead>
+  <tbody>{% for m in c.matriks %}<tr><td>{{ m.no }}</td><td>{{ m.aspek }}</td><td>{{ m.uraian }}</td><td>{{ m.rekomendasi }}</td><td>{{ m.status }}</td></tr>{% else %}<tr><td colspan="5">Tidak terdapat temuan terkonfirmasi.</td></tr>{% endfor %}</tbody></table>
+  {% if c.belum_diverifikasi %}<p>Aspek yang belum dapat diverifikasi (dokumen/data pembanding belum tersedia):</p><ul>{% for b in c.belum_diverifikasi %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+  <h4>G. Kesimpulan</h4><p style="text-align:justify">{{ c.kesimpulan or '(belum ditetapkan verifikator)' }}</p>
+  <h4>H. Ketentuan Tindak Lanjut</h4><p style="text-align:justify">{{ c.ketentuan_tindak_lanjut }}</p>
+  {% if c.batas_waktu %}<p><b>Batas waktu penyampaian perbaikan: {{ batas }}.</b></p>{% endif %}
+  <p style="text-align:justify">{{ c.penutup }}</p>
+  <div class="ttd">{% for s in c.penandatangan %}<div>{{ s.pihak }}<br>{{ s.jabatan }}<div class="nm">{{ s.nama or '(.................................)' }}</div>NIP. {{ s.nip or '-' }}</div>{% endfor %}</div>
+</div>

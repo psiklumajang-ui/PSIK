@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% from "macros.html" import pager, badge, empty, csrf_input %}
+{% block title %}Dokumen Acuan{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Dokumen Acuan Verifikasi</h1><p>Renstra PD, Renja 2027, RPJMD, RKPD, pedoman, master nomenklatur, ketentuan indikator, dan dokumen pendukung. Setiap unggahan disimpan sebagai versi baru.</p></div>
+{% if has_role('admin') %}<button class="btn primary" data-open="upAcuan">+ Unggah Dokumen Acuan</button>{% endif %}</div>
+<div class="card tight"><div class="card-b">
+<form class="filters autosubmit" method="get" style="margin-bottom:10px">
+<div><label>Jenis</label><select name="jenis"><option value="">Semua jenis</option>{% for j in jenis %}<option value="{{ j.kode }}" {{ 'selected' if q.jenis == j.kode }}>{{ j.nama }}</option>{% endfor %}</select></div>
+<div><label>Perangkat Daerah</label><select name="pd"><option value="">Semua</option>{% for p in pds %}<option value="{{ p.id }}" {{ 'selected' if q.pd == p.id|string }}>{{ p.nama }}</option>{% endfor %}</select></div>
+<div><label>Keberlakuan</label><select name="berlaku"><option value="">Semua</option><option value="berlaku" {{ 'selected' if q.berlaku=='berlaku' }}>Berlaku</option><option value="tidak_berlaku" {{ 'selected' if q.berlaku=='tidak_berlaku' }}>Tidak berlaku</option></select></div>
+</form>
+{% if pg.rows %}
+<div class="tbl-wrap"><table class="t"><thead><tr><th>Nama Dokumen</th><th>Jenis</th><th>Perangkat Daerah</th><th>Tahun</th><th>Versi</th><th>Status Penetapan</th><th>Keberlakuan</th><th>Pembacaan</th><th>Diunggah</th><th>Aksi</th></tr></thead>
+<tbody>{% for a in pg.rows %}<tr>
+<td><a href="/acuan/{{ a.id }}">{{ a.nama }}</a><br><small class="muted">{{ a.nama_berkas }} · {{ a.ukuran|size }}</small></td>
+<td>{{ a.jenis_nama }}</td><td>{{ a.pd_nama or 'Seluruh PD (kabupaten)' }}</td><td>{{ a.tahun or '—' }}{% if a.tahapan_nama %}<br><small>{{ a.tahapan_nama }}</small>{% endif %}</td>
+<td>v{{ a.versi }}</td><td>{{ a.status_penetapan or '—' }}</td><td>{{ badge(a.status_keberlakuan, 'Berlaku' if a.status_keberlakuan=='berlaku' else 'Tidak berlaku') }}</td>
+<td>{{ badge(a.status_baca, STATUS_LABEL_BACA.get(a.status_baca, a.status_baca)) }}{% if a.status_baca in ('menunggu','proses') %} <span class="spin-sm"></span>{% endif %}</td>
+<td><small>{{ a.diunggah_pada|dt }}<br>{{ a.pengunggah or '' }}</small></td>
+<td class="btns"><a class="btn sm" href="/acuan/{{ a.id }}">Detail</a><a class="btn sm" href="/acuan/{{ a.id }}/unduh">Unduh</a></td></tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}
+{% if pg.rows|selectattr('status_baca','in',['menunggu','proses'])|list %}<span data-autorefresh="5000"></span>{% endif %}
+{% else %}{{ empty("Belum ada dokumen acuan", "Tanpa dokumen acuan, pemeriksaan kesesuaian akan berstatus “Belum Dapat Diverifikasi”.") }}{% endif %}
+</div></div>
+{% if has_role('admin') %}
+<div class="modal" id="upAcuan"><div class="dlg">
+<form method="post" action="/acuan/unggah" enctype="multipart/form-data" data-loading="Mengunggah dokumen acuan…">{{ csrf_input(csrf) }}
+<div class="mh"><b>Unggah Dokumen Acuan</b><button class="btn sm" data-close>✕</button></div>
+<div class="mb">
+<div class="f"><label>Jenis dokumen *</label><select name="jenis_kode" required><option value="">— pilih —</option>{% for j in jenis %}<option value="{{ j.kode }}">{{ j.nama }}</option>{% endfor %}</select></div>
+<div class="f"><label>Nama dokumen</label><input type="text" name="nama" placeholder="Kosongkan untuk memakai nama jenis"></div>
+<div class="grid g2">
+<div class="f"><label>Perangkat Daerah</label><select name="pd_id"><option value="">Seluruh PD (dokumen kabupaten)</option>{% for p in pds %}<option value="{{ p.id }}">{{ p.nama }}</option>{% endfor %}</select></div>
+<div class="f"><label>Berlaku untuk tahapan</label><select name="tahapan_id"><option value="">Semua tahapan</option>{% for t in tahapan %}<option value="{{ t.id }}">{{ t.nama }} {{ t.tahun }}</option>{% endfor %}</select></div>
+<div class="f"><label>Tahun dokumen</label><input type="text" name="tahun" placeholder="mis. 2025–2029"></div>
+<div class="f"><label>Status penetapan</label><input type="text" name="status_penetapan" placeholder="mis. Perbup No. …/ Rancangan"></div>
+</div>
+<div class="f"><label>Keterangan</label><input type="text" name="keterangan"></div>
+<div class="f"><label>Berkas (XLS, XLSX, DOCX, PDF) *</label><input type="file" name="berkas" multiple required accept=".xls,.xlsx,.docx,.pdf"></div>
+<label class="check"><input type="checkbox" name="ganti_lama" value="1" checked> Tandai versi sebelumnya dengan nama yang sama sebagai tidak berlaku</label>
+</div>
+<div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">Unggah</button></div>
+</form></div></div>
+{% endif %}
+{% endblock %}

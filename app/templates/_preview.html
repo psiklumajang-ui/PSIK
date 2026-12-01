@@ -1,0 +1,21 @@
+{% if pv.mode == 'excel' %}
+<div data-tabs>
+  <div class="tabs">{% for sh in pv.sheets %}<button type="button" data-tab="s{{ loop.index }}" class="{{ 'on' if loop.first }}">{{ sh.name }}{% if sh.hidden %} (tersembunyi){% endif %}</button>{% endfor %}</div>
+  {% for sh in pv.sheets %}<div class="sheet {{ 'on' if loop.first }}" data-sheet="s{{ loop.index }}">
+    <div class="tbl-wrap" style="max-height:calc(100vh - 300px)"><table class="xl"><tbody>
+    {% for row in sh.rows %}<tr><th>{{ row.r }}</th>{% for c in row.cells %}<td data-ref="{{ sh.name }}!{{ c.ref }}" class="st-{{ c.st }}" {% if c.rs > 1 %}rowspan="{{ c.rs }}"{% endif %} {% if c.cs > 1 %}colspan="{{ c.cs }}"{% endif %} title="{{ c.ref }}">{{ c.v }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+    {% if sh.total_rows > sh.rows|length %}<p class="muted" style="font-size:12px">Menampilkan {{ sh.rows|length }} dari {{ sh.total_rows }} baris. Unduh berkas untuk melihat seluruhnya.</p>{% endif %}
+  </div>{% endfor %}
+</div>
+<p class="muted" style="font-size:11.5px">Warna merah muda = sel tidak terbaca (rumus rusak/tanpa nilai); kuning = data dinyatakan tidak tersedia.</p>
+{% elif pv.mode == 'pdf' %}
+<iframe class="pdf" src="{{ pdf_url }}" title="Preview PDF"></iframe>
+<details class="box" style="margin-top:8px"><summary>Teks hasil pembacaan (termasuk OCR)</summary><div class="docview">
+{% set ns = namespace(pg=0) %}{% for r in pv.records %}{% if r.nomor_halaman != ns.pg %}{% set ns.pg = r.nomor_halaman %}<div class="pg">Halaman {{ r.nomor_halaman }}</div>{% endif %}
+{% if r.tipe_rekaman == 'baris_tabel' %}<div class="tr">{{ r.teks_sumber }}</div>{% else %}<div class="p">{{ r.teks_sumber }}</div>{% endif %}{% endfor %}</div></details>
+{% elif pv.mode == 'docx' %}
+<div class="docview">{% for r in pv.records %}
+{% if r.tipe_rekaman == 'baris_tabel' %}<div class="tr">{{ r.teks_sumber }}</div>{% elif r.bagian == r.teks_sumber %}<div class="h">{{ r.teks_sumber }}</div>{% else %}<div class="p">{{ r.teks_sumber }}</div>{% endif %}
+{% else %}<div class="empty"><b>Belum ada teks terbaca</b>Dokumen mungkin masih diproses atau tidak dapat dibaca.</div>{% endfor %}</div>
+{% else %}<div class="alert err">{{ pv.error }}</div>{% endif %}

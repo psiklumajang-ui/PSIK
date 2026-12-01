@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "macros.html" import csrf_input, badge %}
+{% block title %}Pengaturan{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Pengaturan</h1><p>Identitas aplikasi, logo resmi, parameter pemeriksaan, dan konfigurasi AI.</p></div></div>
+<form method="post" enctype="multipart/form-data">{{ csrf_input(csrf) }}
+<div class="grid g2">
+<div class="card"><h2>Identitas</h2>
+  <div class="f"><label>Nama instansi</label><input type="text" name="nama_instansi" value="{{ s.nama_instansi }}"></div>
+  <div class="f"><label>Nama unit</label><input type="text" name="nama_unit" value="{{ s.nama_unit }}"></div>
+  <div class="f"><label>Tahun perencanaan aktif</label><select name="tahun_aktif">{% for y in years %}<option {{ 'selected' if y.tahun|string == s.tahun_aktif }}>{{ y.tahun }}</option>{% endfor %}</select></div>
+  <div class="f"><label>Logo resmi (PNG/JPG)</label>{% if s.logo_path %}<div style="margin-bottom:6px"><img src="/logo" alt="Logo" style="height:56px;border:1px solid var(--line);border-radius:6px;padding:4px"> <label class="check" style="display:inline-flex"><input type="checkbox" name="hapus_logo" value="1"> Hapus logo</label></div>{% endif %}
+    <input type="file" name="logo" accept=".png,.jpg,.jpeg"><div class="hint">Logo digunakan pada header aplikasi dan kop Berita Acara.</div></div>
+</div>
+<div class="card"><h2>Parameter pemeriksaan</h2>
+  <div class="f"><label>Ambang kemiripan semantic matching (0,5–1)</label><input type="text" name="ambang_kemiripan" value="{{ s.ambang_kemiripan }}"><div class="hint">Pencocokan indikator di bawah 100% selalu ditandai “Perlu Klarifikasi” untuk dikonfirmasi verifikator.</div></div>
+  <div class="f"><label>Contoh format nomor Berita Acara</label><input type="text" name="format_nomor_ba" value="{{ s.format_nomor_ba }}"></div>
+  <h2 style="margin-top:18px">Analisis AI (opsional)</h2>
+  <p>Status: {% if ai_ok %}{{ badge('ok','Aktif') }}{% else %}{{ badge('muted','Tidak aktif') }} <small class="muted">{{ ai_why }}</small>{% endif %}</p>
+  <label class="check"><input type="checkbox" name="ai_aktif" value="1" {{ 'checked' if s.ai_aktif == '1' }}> Aktifkan analisis AI</label>
+  <label class="check"><input type="checkbox" name="ai_izin_kirim_dokumen" value="1" {{ 'checked' if s.ai_izin_kirim_dokumen == '1' }}> Saya menyetujui pengiriman cuplikan isi Draft Renja ke layanan AI eksternal yang dikonfigurasi</label>
+  <div class="f" style="margin-top:8px"><label>Batas karakter yang dikirim per dokumen</label><input type="number" name="ai_maks_karakter" value="{{ s.ai_maks_karakter }}"></div>
+  <div class="alert info">Penyedia: <b>{{ cfg.ai_provider }}</b> · Model: <b>{{ cfg.ai_model or '(belum diatur)' }}</b> · API key: <b>{{ 'tersedia' if cfg.ai_api_key else 'belum diatur' }}</b>. Diatur melalui environment variables <code>SIVERENJA_AI_*</code>, bukan di basis data. Hasil AI selalu berstatus draft dan wajib dikonfirmasi verifikator.</div>
+</div>
+</div>
+<button class="btn primary">Simpan Pengaturan</button>
+</form>
+{% endblock %}

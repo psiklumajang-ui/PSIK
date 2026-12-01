@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% from "macros.html" import pager, badge, empty, csrf_input %}
+{% block title %}Data Ekstraksi{% endblock %}
+{% block wide %}wide{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/verifikasi/{{ v.tahapan_kode|lower }}/{{ v.pd_id }}">{{ v.pd_nama }}</a> /</div>
+<div class="page-head"><div><h1>Data Ekstraksi — {{ v.jenis_nama }} v{{ v.nomor_versi }}</h1><p>{{ v.nama_berkas }} · {{ badge(v.status_baca, STATUS_LABEL_BACA.get(v.status_baca)) }} · Setiap nilai memiliki referensi sel/halaman sumber. Nilai tidak terbaca tidak dianggap nol.</p></div>
+<div class="btns"><a class="btn" href="/versi/{{ v.id }}/preview">Preview</a><a class="btn" href="?semua={{ '0' if semua else '1' }}">{{ 'Hanya baris terstruktur' if semua else 'Tampilkan semua rekaman (narasi)' }}</a></div></div>
+{% if v.status_baca in ('menunggu','proses') %}<div class="alert info"><span class="spin-sm"></span> Berkas sedang dibaca…</div><span data-autorefresh="4000"></span>{% endif %}
+{% for w in pesan.peringatan or [] %}<div class="alert warn">{{ w }}</div>{% endfor %}
+{% if pesan.sheet %}<details class="box"><summary>Pemetaan kolom per sheet</summary><div>
+{% for s in pesan.sheet %}<div style="margin-bottom:6px"><b>{{ s.sheet }}</b> — {{ s.jumlah_baris or 0 }} baris{% if s.catatan %} <span class="muted">({{ s.catatan }})</span>{% endif %}
+{% if s.pemetaan %}<br><small>{% for k, col in s.pemetaan.items() %}<code>{{ k }}</code> ← “{{ (s.header or {}).get(col|string, col) }}”; {% endfor %}</small>{% endif %}</div>{% endfor %}</div></details>{% endif %}
+<div class="card tight"><div class="card-b">
+<form class="filters" method="get" style="margin-bottom:10px"><input type="hidden" name="semua" value="{{ '1' if semua else '0' }}"><div><label>Cari</label><input type="search" name="q" value="{{ q }}" placeholder="kode atau teks"></div><button class="btn">Cari</button></form>
+{% if pg.rows %}
+<div class="tbl-wrap"><table class="t compact"><thead><tr><th>Sumber</th><th>Kode</th><th>Level</th><th>Uraian / Indikator / Teks</th>{% for f in fields_of %}<th>{{ f }}</th>{% endfor %}{% if has_role('admin','verifikator') and not semua %}<th>Koreksi</th>{% endif %}</tr></thead>
+<tbody>{% for r in pg.rows %}<tr>
+<td><small>{{ r.sheet or '' }}{% if r.nomor_halaman %} · hal {{ r.nomor_halaman }}{% endif %} · baris {{ r.nomor_baris }}{% if r.bagian and not r.sheet %}<br>{{ r.bagian[:60] }}{% endif %}</small>{% if r.dikoreksi_oleh %}<br>{{ badge('info','dikoreksi') }}{% endif %}</td>
+<td class="mono">{{ r.kode or '' }}</td><td>{{ r.level or '' }}</td>
+<td>{{ r.uraian or '' }}{% if r.indikator %}<br><small>{{ r.indikator }}</small>{% endif %}{% if not r.fields %}<small>{{ r.teks_sumber }}</small>{% endif %}</td>
+{% for f in fields_of %}{% set c = (r.fields or {}).get(f) %}<td title="{{ ('Sel ' ~ c.c ~ ' · ' ~ VALUE_STATUS[c.s]) if c }}">{% if c %}{% if c.s in ('angka','nol','persen') %}{{ c.v|num }}{{ '%' if c.s == 'persen' }}{% elif c.v is not none %}{{ c.v }}{% endif %}{% if c.s not in ('teks','angka','persen','nol') %} <span class="badge {{ 'bad' if c.s=='tidak_terbaca' else 'muted' }}">{{ VALUE_STATUS[c.s] }}</span>{% endif %}<br><small class="muted mono">{{ c.c }}</small>{% endif %}</td>{% endfor %}
+{% if has_role('admin','verifikator') and not semua %}<td><button class="btn sm" data-open="k{{ r.id }}">Koreksi</button>
+<div class="modal" id="k{{ r.id }}"><div class="dlg"><form method="post" action="/ekstraksi/{{ r.id }}/koreksi">{{ csrf_input(csrf) }}
+<div class="mh"><b>Koreksi hasil ekstraksi — baris {{ r.nomor_baris }}</b><button class="btn sm" data-close>✕</button></div><div class="mb">
+<p class="muted">Isi nilai yang benar sesuai dokumen sumber. Ketik “-” untuk data tidak tersedia; kosongkan untuk data kosong. Koreksi tercatat di log.</p>
+{% for f, c in (r.fields or {}).items() %}<div class="f"><label>{{ f }} <small class="muted">(sel {{ c.c }})</small></label><input type="text" name="f_{{ f }}" value="{{ '' if c.s == 'kosong' else (c.v|num if c.s in ('angka','nol','persen') else (c.v if c.v is not none else '')) }}{{ '%' if c.s == 'persen' }}"></div>{% endfor %}
+</div><div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">Simpan Koreksi</button></div></form></div></div></td>{% endif %}
+</tr>{% endfor %}</tbody></table></div>
+{{ pager(pg) }}{% else %}{{ empty("Tidak ada data", "Belum ada data terstruktur. Periksa peringatan pembacaan atau tampilkan semua rekaman.") }}{% endif %}
+</div></div>
+{% endblock %}

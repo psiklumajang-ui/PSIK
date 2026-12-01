@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% from "macros.html" import badge, csrf_input %}
+{% block title %}Berita Acara {{ s.pd_nama }}{% endblock %}
+{% block wide %}wide{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/ba">Berita Acara</a> / <a href="/sesi/{{ s.id }}">Workspace</a> /</div>
+<div class="page-head"><div><h1>Berita Acara — {{ s.pd_nama }}</h1><p>{{ s.tahapan_nama }} · {{ badge(b.status, b.status|capitalize) }}{% if b.terkunci %} {{ badge('muted','🔒 Terkunci') }}{% endif %} · versi {{ b.versi_terkini }}</p></div>
+<div class="btns"><a class="btn" href="/ba/{{ b.id }}/cetak" target="_blank" rel="noopener">Cetak A4</a><a class="btn" href="/ba/{{ b.id }}/docx">Ekspor Word (.docx)</a><a class="btn" href="/ba/{{ b.id }}/pdf">Ekspor PDF</a>
+{% if can_edit and b.status == 'draft' %}<form method="post" action="/ba/{{ b.id }}/ajukan" data-confirm="Ajukan Berita Acara ke Supervisor?">{{ csrf_input(csrf) }}<button class="btn green">Ajukan Persetujuan</button></form>{% endif %}
+{% if has_role('supervisor') and b.status == 'diajukan' %}<form method="post" action="/ba/{{ b.id }}/setujui" data-confirm="Setujui dan kunci Berita Acara ini?">{{ csrf_input(csrf) }}<button class="btn green">Setujui & Kunci</button></form>{% endif %}
+{% if has_role('supervisor') and b.terkunci %}<button class="btn" data-open="unlockBa">Buka Kunci</button>{% endif %}</div></div>
+<div class="grid" style="grid-template-columns:minmax(0,1fr) 460px;align-items:start">
+<div style="overflow:auto;background:#e9edf2;padding:12px;border-radius:8px">{% include "_ba_body.html" %}</div>
+<div>
+{% if can_edit %}
+<form method="post" class="card">{{ csrf_input(csrf) }}
+<h2>Edit redaksional</h2>
+<div class="grid g2"><div class="f"><label>Nomor Berita Acara</label><input type="text" name="nomor" value="{{ c.nomor }}" placeholder="mis. 000/…/427.xx/2027"></div>
+<div class="f"><label>Tanggal</label><input type="date" name="tanggal" value="{{ c.tanggal }}"></div>
+<div class="f"><label>Waktu (WIB)</label><input type="text" name="waktu" value="{{ c.waktu }}"></div>
+<div class="f"><label>Batas waktu perbaikan</label><input type="date" name="batas_waktu" value="{{ c.batas_waktu }}"></div></div>
+<div class="f"><label>Tempat</label><input type="text" name="tempat" value="{{ c.tempat }}"></div>
+<div class="f"><label>Alamat kop</label><input type="text" name="kop_alamat" value="{{ c.kop_alamat }}"></div>
+<div class="f"><label>Paragraf pembuka</label><textarea name="pembuka_template">{{ c.pembuka_template }}</textarea><div class="hint">Variabel: {hari} {tanggal_teks} {waktu} {tempat} {nama_pd} {tahapan}</div></div>
+<div class="f"><label>Dasar & dokumen acuan (satu per baris)</label><textarea name="dasar">{{ c.dasar|join('\n') }}</textarea></div>
+<div class="f"><label>Ringkasan hasil pemeriksaan</label><textarea name="ringkasan_teks">{{ c.ringkasan_teks }}</textarea></div>
+<div class="f"><label>Kesimpulan (ditetapkan verifikator) *</label>
+  <select id="kesOpt" style="margin-bottom:6px"><option value="">— pilih opsi untuk disalin —</option>{% for o in c.opsi_kesimpulan %}<option>{{ o }}</option>{% endfor %}</select>
+  <textarea name="kesimpulan" id="kesTxt" placeholder="Pilih/salin opsi di atas lalu sesuaikan">{{ c.kesimpulan }}</textarea>
+  <div class="hint">Kesimpulan tidak diisi otomatis oleh sistem/AI.</div></div>
+<div class="f"><label>Ketentuan tindak lanjut</label><textarea name="ketentuan_tindak_lanjut">{{ c.ketentuan_tindak_lanjut }}</textarea></div>
+<div class="f"><label>Penutup</label><textarea name="penutup" style="min-height:50px">{{ c.penutup }}</textarea></div>
+<details class="box" open><summary>Penandatangan</summary><div>
+{% for i in range(6) %}{% set p = c.penandatangan[i] if i < c.penandatangan|length else {} %}
+<div class="grid g2" style="border-bottom:1px dashed var(--line);padding:6px 0"><input type="text" name="ttd_pihak_{{ i }}" value="{{ p.pihak or '' }}" placeholder="Pihak"><input type="text" name="ttd_nama_{{ i }}" value="{{ p.nama or '' }}" placeholder="Nama">
+<input type="text" name="ttd_jabatan_{{ i }}" value="{{ p.jabatan or '' }}" placeholder="Jabatan"><input type="text" name="ttd_nip_{{ i }}" value="{{ p.nip or '' }}" placeholder="NIP"></div>{% endfor %}</div></details>
+<details class="box"><summary>Redaksi matriks temuan ({{ c.matriks|length }})</summary><div>
+{% for m in c.matriks %}<div style="border-bottom:1px dashed var(--line);padding:6px 0"><b>{{ m.no }}. {{ m.aspek }}</b> {{ badge(m.keparahan) }}
+<textarea name="m_{{ m.no }}_uraian" style="min-height:60px">{{ m.uraian }}</textarea><textarea name="m_{{ m.no }}_rekomendasi" style="min-height:44px">{{ m.rekomendasi }}</textarea></div>{% endfor %}</div></details>
+<label class="check"><input type="checkbox" name="segarkan" value="1"> Segarkan matriks & ringkasan dari hasil pemeriksaan tervalidasi terbaru</label>
+<label class="check"><input type="checkbox" name="lampiran" value="1" {{ 'checked' if c.lampiran }}> Sertakan lampiran hasil pemeriksaan</label>
+<div class="f" style="margin-top:8px"><label>Catatan versi</label><input type="text" name="catatan_versi" placeholder="mis. perbaikan redaksi kesimpulan"></div>
+<button class="btn primary">Simpan sebagai Versi Baru</button>
+</form>
+{% endif %}
+<div class="card"><h2>Riwayat penerbitan & revisi</h2>
+{% for v in versions %}<div style="font-size:12.5px;border-bottom:1px dashed var(--line);padding:5px 0"><b>v{{ v.nomor_versi }}</b> · {{ v.created_at|dt }} · {{ v.nama_lengkap or '' }}<br><span class="muted">{{ v.catatan or '' }}</span>
+<span class="btns" style="margin-top:3px"><a class="btn sm" href="/ba/{{ b.id }}/docx?versi={{ v.nomor_versi }}">Word</a><a class="btn sm" href="/ba/{{ b.id }}/pdf?versi={{ v.nomor_versi }}">PDF</a></span></div>{% endfor %}
+{% if b.disetujui_pada %}<p class="muted" style="font-size:12px">Disetujui {{ b.disetujui_pada|dt }}.</p>{% endif %}</div>
+</div></div>
+{% if has_role('supervisor') %}<div class="modal" id="unlockBa"><div class="dlg" style="width:460px"><form method="post" action="/ba/{{ b.id }}/buka">{{ csrf_input(csrf) }}
+<div class="mh"><b>Buka kunci Berita Acara</b><button class="btn sm" data-close>✕</button></div><div class="mb"><div class="f"><label>Alasan *</label><textarea name="alasan" required></textarea></div></div>
+<div class="mf"><button class="btn" data-close>Batal</button><button class="btn primary">Buka Kunci</button></div></form></div></div>{% endif %}
+{% endblock %}

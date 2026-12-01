@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% from "macros.html" import badge, progress, csrf_input %}
+{% block title %}Berkas {{ pd.nama }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/verifikasi/{{ t.kode|lower }}">{{ t.nama }}</a> /</div>
+<div class="page-head"><div><h1>{{ pd.nama }}</h1><p>{{ t.nama }} Tahun {{ t.tahun }} · Status: {{ badge(s.status) }}{% if s.terkunci %} {{ badge('muted','Terkunci') }}{% endif %}</p></div>
+<div class="btns"><a class="btn primary" href="/sesi/{{ s.id }}">Buka Workspace Pemeriksaan →</a></div></div>
+<div class="card"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+  <div><b style="font-size:20px;color:var(--navy)">{{ lengkap }} dari {{ wajib }}</b> <span class="muted">dokumen wajib telah diunggah</span></div>
+  <div style="flex:1;min-width:200px">{{ progress((100*lengkap/(wajib or 1))|int) }}</div>
+  {% if pending %}<span class="badge info"><span class="spin-sm"></span> {{ pending }} berkas sedang dibaca</span><span data-autorefresh="4000"></span>{% endif %}
+</div></div>
+<div id="uploadMsg" style="display:none"></div>
+{% if can_upload %}
+<div class="card" id="uploader" data-url="/verifikasi/{{ t.kode|lower }}/{{ pd.id }}/unggah" data-slots="{{ slot_opts }}">
+  <h2>Unggah beberapa berkas sekaligus</h2>
+  <div class="drop bigdrop" id="bigDrop">Seret & lepas berkas di sini, atau klik untuk memilih (XLS, XLSX, DOCX, PDF). Slot ditebak otomatis dari nama berkas dan dapat diubah.<input type="file" id="bigInput" multiple accept=".xls,.xlsx,.docx,.pdf"></div>
+  <div class="file-queue" id="queue"></div>
+  <div class="inline-form" style="margin-top:8px"><div class="f" style="flex:1"><label>Catatan unggahan (opsional)</label><input type="text" id="uploadNote" placeholder="mis. revisi sesuai BA tanggal …"></div>
+  <button class="btn green" type="button" id="sendQueue" style="display:none">Unggah Semua</button></div>
+  <noscript><form method="post" action="/verifikasi/{{ t.kode|lower }}/{{ pd.id }}/unggah" enctype="multipart/form-data">{{ csrf_input(csrf) }}
+    <p>JavaScript nonaktif: unggah per slot.</p>{% for x in slots %}<div class="f"><label>{{ x.jenis.nama }}</label><input type="file" name="berkas_{{ x.jenis.kode }}"></div>{% endfor %}<button class="btn primary">Unggah</button></form></noscript>
+</div>
+{% endif %}
+<div class="slots">
+{% for x in slots %}{% set j = x.jenis %}{% set v = x.cur %}
+<div class="slot">
+  <div class="sh"><div><b>{{ loop.index }}. {{ j.nama }}</b>{% if not j.is_wajib %} <small class="muted">(opsional)</small>{% endif %}<br><small class="muted">{{ j.ekstensi|upper }}</small></div>
+  {% if v %}{{ badge(v.status_baca, STATUS_LABEL_BACA.get(v.status_baca)) }}{% else %}{{ badge('muted','Belum diunggah') }}{% endif %}</div>
+  <div class="sb">
+  {% if v %}
+    <div><b>v{{ v.nomor_versi }}</b> · {{ v.nama_berkas }} <span class="muted">({{ v.ukuran|size }})</span></div>
+    <div class="muted">Diunggah {{ v.diunggah_pada|dt }} oleh {{ v.pengunggah or '—' }}</div>
+    {% if v.status_baca in ('menunggu','proses') %}<div class="muted"><span class="spin-sm"></span> Sedang dibaca…</div>{% endif %}
+    {% if x.pesan %}{% for w in (x.pesan.peringatan or [])[:3] %}<div class="alert warn" style="margin:6px 0 0;padding:6px 8px;font-size:12px">{{ w }}</div>{% endfor %}
+      {% if x.pesan.jumlah_baris_terstruktur is defined %}<div class="muted" style="margin-top:4px">{{ x.pesan.jumlah_baris_terstruktur }} baris data terstruktur · {{ x.pesan.jumlah_rekaman }} rekaman</div>{% endif %}{% endif %}
+    {% if x.versions|length > 1 %}<div class="hist"><b>Riwayat unggahan</b>{% for h in x.versions %}<div><span>v{{ h.nomor_versi }} · {{ h.nama_berkas[:34] }}</span><span><small>{{ h.diunggah_pada|dt }}</small> <a href="/versi/{{ h.id }}/unduh">unduh</a></span></div>{% endfor %}</div>{% endif %}
+  {% else %}<div class="muted">Belum ada berkas.</div>{% endif %}
+  {% if can_upload %}<div class="drop" data-slot="{{ j.kode }}" style="margin-top:8px">{{ 'Unggah versi revisi' if v else 'Unggah berkas' }} — seret ke sini atau klik<input type="file" multiple accept="{% for e in j.ekstensi.split(',') %}.{{ e.strip() }}{{ ',' if not loop.last }}{% endfor %}"></div>{% endif %}
+  </div>
+  {% if v %}<div class="sf"><a class="btn sm" href="/versi/{{ v.id }}/preview">Preview</a><a class="btn sm" href="/versi/{{ v.id }}/data">Data Ekstraksi</a>
+    {% if x.versions|length > 1 %}<a class="btn sm" href="/versi/{{ v.id }}/banding">Bandingkan Versi</a>{% endif %}<a class="btn sm" href="/versi/{{ v.id }}/unduh">Unduh</a></div>{% endif %}
+</div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Berita Acara {{ c.pd_nama }}</title><link rel="stylesheet" href="/static/app.css"></head>
+<body style="background:#e9edf2;padding:16px 0">
+<div class="print-bar"><a class="btn" href="/ba/{{ b.id }}">← Kembali</a><button class="btn primary" id="printBtn" type="button">Cetak (A4)</button></div>
+{% include "_ba_body.html" %}
+<script src="/static/print.js"></script>
+</body></html>
