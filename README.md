@@ -62,6 +62,19 @@ berkas unggahan disimpan di database (tabel `berkas_blob`), antrian ekstraksi/pe
 
 `maxDuration` function disetel 300 detik (butuh Fluid Compute, aktif secara bawaan). Untuk PDF hasil pindaian (OCR) atau berkas > 4 MB gunakan deployment Docker di bawah.
 
+## 2b. Deployment di Render.com
+
+`render.yaml` (Blueprint) membuat web service Docker (dengan OCR Tesseract) + PostgreSQL, region Singapura.
+
+1. Render Dashboard → **New → Blueprint** → hubungkan GitHub dan pilih repo `PSIK` → **Apply**.
+2. Isi `SIVERENJA_ADMIN_PASSWORD` (kata sandi awal `admin`) saat diminta; `SIVERENJA_AI_API_KEY` boleh dikosongkan.
+   `SIVERENJA_SECRET_KEY` dibuat otomatis dan `DATABASE_URL` tersambung otomatis ke database.
+3. Tunggu build selesai, lalu buka URL `https://siverenja-xxxx.onrender.com`. Setiap push ke `main` di-deploy ulang otomatis.
+
+Berkas unggahan disimpan di PostgreSQL (`SIVERENJA_STORAGE_BACKEND=db`) karena disk paket free tidak permanen; worker pemrosesan berjalan di dalam proses web.
+Catatan paket **free**: service tidur setelah ±15 menit tanpa akses (akses pertama ±1 menit), RAM 512 MB, dan database free **kedaluwarsa 30 hari** (1 GB).
+Untuk pemakaian resmi ubah `plan` web ke `starter` dan database ke `basic-256mb` di `render.yaml`.
+
 ## 2. Deployment produksi (Docker)
 
 ```bash

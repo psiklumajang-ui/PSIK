@@ -1,0 +1,53 @@
+# Blueprint Render.com untuk SIVERENJA — Render Dashboard → New → Blueprint → pilih repo ini.
+services:
+  - type: web
+    name: siverenja
+    runtime: docker
+    plan: free            # naikkan ke starter bila perlu (tidak tidur saat idle, RAM lebih besar)
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /sehat
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: FORWARDED_ALLOW_IPS   # percayai header X-Forwarded-* dari proxy Render
+        value: "*"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: siverenja-db
+          property: connectionString
+      - key: SIVERENJA_ENV
+        value: production
+      - key: SIVERENJA_SECRET_KEY
+        generateValue: true
+      - key: SIVERENJA_ADMIN_PASSWORD   # diisi saat membuat Blueprint (kata sandi awal akun admin)
+        sync: false
+      - key: SIVERENJA_COOKIE_SECURE
+        value: "1"
+      # Disk Render tidak permanen pada paket free → simpan berkas unggahan di PostgreSQL
+      - key: SIVERENJA_STORAGE_BACKEND
+        value: db
+      - key: SIVERENJA_STORAGE_DIR
+        value: /tmp/siverenja
+      # Worker pemrosesan dokumen berjalan di dalam proses web (background worker Render berbayar)
+      - key: SIVERENJA_RUN_WORKER
+        value: "1"
+      - key: SIVERENJA_OCR_ENABLED
+        value: "1"
+      - key: SIVERENJA_OCR_LANG
+        value: ind+eng
+      - key: SIVERENJA_MAX_UPLOAD_MB
+        value: "25"
+      # AI (opsional)
+      - key: SIVERENJA_AI_API_KEY
+        sync: false
+
+databases:
+  - name: siverenja-db
+    plan: free            # paket free kedaluwarsa 30 hari; gunakan basic-256mb untuk produksi
+    region: singapore
+    databaseName: siverenja
+    user: siverenja

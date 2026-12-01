@@ -18,5 +18,6 @@ RUN useradd --create-home --uid 1000 siverenja && mkdir -p /data/storage && chow
 USER siverenja
 
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/sehat')" || exit 1
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--workers", "2"]
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/sehat' % os.environ.get('PORT','8000'))" || exit 1
+# PORT & WEB_CONCURRENCY dapat diatur oleh platform (mis. Render); bawaan 8000 & 2 worker
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --workers ${WEB_CONCURRENCY:-2}"]
