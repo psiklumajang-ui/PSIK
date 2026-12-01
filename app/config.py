@@ -23,16 +23,23 @@ class Settings:
     def __init__(self) -> None:
         self.app_name = "SIVERENJA"
         self.env = _env("SIVERENJA_ENV", "development")
+        # Vercel (serverless): disk hanya /tmp & sementara, tanpa thread latar belakang, tanpa Tesseract.
+        self.serverless = bool(_env("VERCEL"))
+        data_dir = Path("/tmp/siverenja") if self.serverless else BASE_DIR / "data"
         # sqlite:///path/to/file.db  atau  postgresql://user:pass@host:5432/db
-        self.database_url = _env("DATABASE_URL", f"sqlite:///{BASE_DIR / 'data' / 'siverenja.db'}")
-        self.storage_dir = Path(_env("SIVERENJA_STORAGE_DIR", str(BASE_DIR / "data" / "storage")))
+        self.database_url = _env("DATABASE_URL", _env("POSTGRES_URL", f"sqlite:///{data_dir / 'siverenja.db'}"))
+        self.storage_dir = Path(_env("SIVERENJA_STORAGE_DIR", str(data_dir / "storage")))
+        # Lokasi berkas unggahan: "disk" (direktori storage_dir) atau "db" (tabel berkas_blob di database)
+        self.storage_backend = _env("SIVERENJA_STORAGE_BACKEND", "db" if self.serverless else "disk")
+        # Proses antrian pekerjaan langsung setelah request selesai (tanpa worker terpisah)
+        self.jobs_inline = _bool("SIVERENJA_JOBS_INLINE", self.serverless)
         self.secret_key = _env("SIVERENJA_SECRET_KEY", "dev-only-ganti-di-produksi")
         self.session_hours = int(_env("SIVERENJA_SESSION_HOURS", "8"))
         self.cookie_secure = _bool("SIVERENJA_COOKIE_SECURE", self.env == "production")
-        self.max_upload_mb = int(_env("SIVERENJA_MAX_UPLOAD_MB", "25"))
+        self.max_upload_mb = int(_env("SIVERENJA_MAX_UPLOAD_MB", "4" if self.serverless else "25"))  # Vercel: batas body 4,5 MB
         self.max_unzipped_mb = int(_env("SIVERENJA_MAX_UNZIPPED_MB", "200"))
-        self.run_worker = _bool("SIVERENJA_RUN_WORKER", True)
-        self.ocr_enabled = _bool("SIVERENJA_OCR_ENABLED", True)
+        self.run_worker = _bool("SIVERENJA_RUN_WORKER", not self.serverless)
+        self.ocr_enabled = _bool("SIVERENJA_OCR_ENABLED", not self.serverless)
         self.ocr_lang = _env("SIVERENJA_OCR_LANG", "ind+eng")
         # Konfigurasi AI (opsional). Kunci API hanya dari environment.
         self.ai_api_key = _env("SIVERENJA_AI_API_KEY")

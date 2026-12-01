@@ -192,7 +192,7 @@ class Database:
         for f in sorted(MIGRATIONS_DIR.glob("*.sql")):
             if f.stem in applied:
                 continue
-            sql = f.read_text(encoding="utf-8").replace("{PK}", pk)
+            sql = f.read_text(encoding="utf-8").replace("{PK}", pk).replace("{BLOB}", "BYTEA" if self.is_pg else "BLOB")
             with self._lock:
                 c = self.conn()
                 if self.is_pg:

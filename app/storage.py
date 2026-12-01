@@ -75,18 +75,27 @@ def validate_upload(filename: str, data: bytes, allowed: set[str] | None = None)
     return ext
 
 
+def _use_db() -> bool:
+    return config.settings.storage_backend == "db"
+
+
 def store(data: bytes, ext: str, subdir: str) -> tuple[str, str]:
-    """Simpan berkas dengan nama acak di direktori privat. Mengembalikan (path relatif, sha256)."""
+    """Simpan berkas dengan nama acak (di direktori privat atau tabel berkas_blob). Mengembalikan (path relatif, sha256)."""
     sub = re.sub(r"[^a-z0-9_/-]", "", subdir.lower())
-    root = config.settings.storage_dir
-    target_dir = root / sub
-    target_dir.mkdir(parents=True, exist_ok=True)
     name = f"{secrets.token_hex(16)}.{ext}"
-    (target_dir / name).write_bytes(data)
-    return f"{sub}/{name}", hashlib.sha256(data).hexdigest()
+    rel = f"{sub}/{name}"
+    if _use_db():
+        from .db import get_db, now
+
+        get_db().execute("INSERT INTO berkas_blob (path, data, created_at) VALUES (?, ?, ?)", [rel, data, now()])
+    else:
+        target_dir = config.settings.storage_dir / sub
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / name).write_bytes(data)
+    return rel, hashlib.sha256(data).hexdigest()
 
 
-def abspath(rel: str) -> Path:
+def _local_path(rel: str) -> Path:
     root = config.settings.storage_dir.resolve()
     p = (root / rel).resolve()
     if root not in p.parents and p != root:
@@ -94,5 +103,24 @@ def abspath(rel: str) -> Path:
     return p
 
 
+def abspath(rel: str) -> Path:
+    """Path lokal berkas. Pada backend db, isi berkas disalin dulu ke cache sementara (storage_dir)."""
+    p = _local_path(rel)
+    if _use_db() and not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(p.suffix + f".{secrets.token_hex(4)}.part")
+        tmp.write_bytes(read(rel))
+        tmp.replace(p)
+    return p
+
+
 def read(rel: str) -> bytes:
-    return abspath(rel).read_bytes()
+    if _use_db():
+        from .db import get_db
+
+        _local_path(rel)  # validasi path
+        row = get_db().one("SELECT data FROM berkas_blob WHERE path = ?", [rel])
+        if row is None:
+            raise FileNotFoundError(rel)
+        return bytes(row["data"])
+    return _local_path(rel).read_bytes()

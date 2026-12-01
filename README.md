@@ -45,6 +45,23 @@ Akun demo (setelah langkah 4): `verifikator1`, `verifikator2`, `supervisor1` —
 
 Tanpa `SIVERENJA_ADMIN_PASSWORD`, kata sandi admin acak dicetak sekali di terminal saat `init-db`.
 
+## 2a. Deployment di Vercel
+
+Repo ini siap di-deploy ke Vercel (`vercel.json` + `api/index.py`). Di Vercel aplikasi berjalan sebagai *serverless function*, sehingga otomatis (saat env `VERCEL` ada):
+berkas unggahan disimpan di database (tabel `berkas_blob`), antrian ekstraksi/pemeriksaan diproses langsung setelah request, OCR nonaktif (Tesseract tidak tersedia), dan batas unggahan 4 MB (batas body request Vercel 4,5 MB).
+
+1. Vercel → **Add New → Project** → impor repo GitHub `PSIK`. Framework Preset: **Other** (biarkan Build/Output kosong).
+2. Tab **Storage** → buat database **Postgres (Neon)** dan hubungkan ke project (mengisi `DATABASE_URL`/`POSTGRES_URL`). Tanpa ini data memakai SQLite di `/tmp` dan **hilang** setiap function restart.
+3. **Settings → Environment Variables**:
+   - `SIVERENJA_ENV=production`
+   - `SIVERENJA_SECRET_KEY` = string acak ≥32 karakter (`python -c "import secrets; print(secrets.token_urlsafe(48))"`)
+   - `SIVERENJA_ADMIN_PASSWORD` = kata sandi awal akun `admin`
+   - `SIVERENJA_COOKIE_SECURE=1`
+   - (opsional) variabel `SIVERENJA_AI_*`
+4. **Deploy**. Setiap push ke `main` akan otomatis di-deploy ulang.
+
+`maxDuration` function disetel 300 detik (butuh Fluid Compute, aktif secara bawaan). Untuk PDF hasil pindaian (OCR) atau berkas > 4 MB gunakan deployment Docker di bawah.
+
 ## 2. Deployment produksi (Docker)
 
 ```bash
